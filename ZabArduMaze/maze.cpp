@@ -31,11 +31,11 @@ bool isBorder(uint8_t x, uint8_t y) {
   return x == 0 || y == 0 || x == MAP_W - 1 || y == MAP_H - 1;
 }
 
-bool bitGet(const uint8_t* bits, uint16_t i) { return bits[i >> 3] & (1 << (i & 7)); }
-void bitSet(uint8_t* bits, uint16_t i) { bits[i >> 3] |= (1 << (i & 7)); }
+bool bitsGet(const uint8_t* bits, uint16_t i) { return bits[i >> 3] & (1 << (i & 7)); }
+void bitsSet(uint8_t* bits, uint16_t i) { bits[i >> 3] |= (1 << (i & 7)); }
 
-bool getSeen(uint8_t x, uint8_t y) { return bitGet(seenBits, (uint16_t)y * MAP_W + x); }
-void setSeen(uint8_t x, uint8_t y) { bitSet(seenBits, (uint16_t)y * MAP_W + x); }
+bool getSeen(uint8_t x, uint8_t y) { return bitsGet(seenBits, (uint16_t)y * MAP_W + x); }
+void setSeen(uint8_t x, uint8_t y) { bitsSet(seenBits, (uint16_t)y * MAP_W + x); }
 
 // ---------------------------------------------------------------- PRNG
 
@@ -91,7 +91,7 @@ static void carve(uint8_t startCell) {
   memset(seenBits, 0, sizeof(seenBits));
   uint8_t sp = 0;
   scratch[sp++] = startCell;
-  bitSet(seenBits, startCell);
+  bitsSet(seenBits, startCell);
   setTile(tileOf(cellX(startCell)), tileOf(cellY(startCell)), T_FLOOR);
 
   while (sp) {
@@ -100,7 +100,7 @@ static void carve(uint8_t startCell) {
     uint8_t opts[4], n = 0;
     for (uint8_t d = 0; d < 4; d++) {
       int8_t nx = cx + DX[d], ny = cy + DY[d];
-      if (cellInBounds(nx, ny) && !bitGet(seenBits, ny * CELLS_W + nx)) opts[n++] = d;
+      if (cellInBounds(nx, ny) && !bitsGet(seenBits, ny * CELLS_W + nx)) opts[n++] = d;
     }
     if (!n) { sp--; continue; }
     uint8_t d = opts[rngRange(n)];
@@ -108,7 +108,7 @@ static void carve(uint8_t startCell) {
     setTile(tileOf(cx) + DX[d], tileOf(cy) + DY[d], T_FLOOR);
     setTile(tileOf(nx), tileOf(ny), T_FLOOR);
     uint8_t nc = ny * CELLS_W + nx;
-    bitSet(seenBits, nc);
+    bitsSet(seenBits, nc);
     scratch[sp++] = nc;
   }
 }
@@ -178,7 +178,7 @@ static uint8_t farthestCell(uint8_t startCell) {
   memset(seenBits, 0, sizeof(seenBits));
   uint8_t head = 0, tail = 0;
   scratch[tail++] = startCell;
-  bitSet(seenBits, startCell);
+  bitsSet(seenBits, startCell);
   uint8_t last = startCell;
   while (head < tail) {
     uint8_t c = scratch[head++];
@@ -188,8 +188,8 @@ static uint8_t farthestCell(uint8_t startCell) {
       int8_t nx = cx + DX[d], ny = cy + DY[d];
       if (!cellInBounds(nx, ny) || !cellLinked(cx, cy, d)) continue;
       uint8_t nc = ny * CELLS_W + nx;
-      if (bitGet(seenBits, nc)) continue;
-      bitSet(seenBits, nc);
+      if (bitsGet(seenBits, nc)) continue;
+      bitsSet(seenBits, nc);
       scratch[tail++] = nc;
     }
   }

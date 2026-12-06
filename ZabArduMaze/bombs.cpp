@@ -52,7 +52,7 @@ uint8_t minFuse() {
 }
 
 bool blastAt(uint8_t x, uint8_t y) {
-  return bitGet(blastBits, (uint16_t)y * MAP_W + x);
+  return bitsGet(blastBits, (uint16_t)y * MAP_W + x);
 }
 
 bool placeBomb(uint8_t x, uint8_t y, uint8_t fuse, uint8_t flags,
@@ -136,7 +136,7 @@ static void queueBomb(uint8_t i) {
 
 // Everything on one blasted tile takes the hit.
 static void blastTile(uint8_t x, uint8_t y, uint8_t pierce) {
-  bitSet(blastBits, (uint16_t)y * MAP_W + x);
+  bitsSet(blastBits, (uint16_t)y * MAP_W + x);
   uint8_t e = enemyAt(x, y);
   if (e != NONE) hitEnemy(e, pierce);
   if (player.x == x && player.y == y) damagePlayer();

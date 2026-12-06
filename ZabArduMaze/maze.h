@@ -19,8 +19,8 @@ bool getSeen(uint8_t x, uint8_t y);
 void setSeen(uint8_t x, uint8_t y);
 
 // 1 bit per tile helpers over any bitmap of at least 121 bytes.
-bool bitGet(const uint8_t* bits, uint16_t i);
-void bitSet(uint8_t* bits, uint16_t i);
+bool bitsGet(const uint8_t* bits, uint16_t i);
+void bitsSet(uint8_t* bits, uint16_t i);
 
 void rngSeed(uint16_t s);
 uint16_t rngNext();
