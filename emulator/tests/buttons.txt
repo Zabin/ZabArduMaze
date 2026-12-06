@@ -1,0 +1,15 @@
+# Arduboy2's Buttons example: the D-pad moves text around the screen.
+frames 180
+expect-not-blank
+shot buttons_start
+remember
+hold RIGHT 30
+expect-changed
+shot buttons_right
+remember
+hold DOWN+LEFT 30
+expect-changed
+frames 5                    # 30 fps game: let the last held frame land
+remember
+frames 20
+expect-unchanged             # no buttons, no movement

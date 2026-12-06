@@ -57,6 +57,63 @@ runs the whole sketch against a mock of the Arduboy2 library with scripted
 button presses and writes screenshots to `test/shots/` (the mock uses its own
 small font, not the real Arduboy one).
 
+## Emulator
+The real compiled `.hex` runs on [Ardens](https://github.com/tiberiusbrown/Ardens)
+(an ATmega32u4 Arduboy emulator by Peter Brown, MIT licence, pinned at commit
+`5653e15`). Needs `gcc-avr`, `avr-libc`, `cmake` and a C++17 compiler; the AVR
+core, Arduboy2 and Ardens are fetched into `build/deps/` on first use.
+
+```bash
+tools/build_hex.sh ZabArduMaze
+```
+builds `build/ZabArduMaze/ZabArduMaze.hex` the way the Arduino IDE does for a
+Leonardo/Arduboy and prints its size.
+
+```bash
+make -C emulator test
+```
+runs the headless runner (`emulator/runner/ardurun.cpp`) on scripts in
+`emulator/tests/`: the Arduboy2 HelloWorld and Buttons examples (sanity
+checks of the emulator), a ZabArduMaze walkthrough (title, intro, bomb with
+red LED and fuse tick, pause, death, EEPROM survives a reset) and a soak of
+about 15 000 frames of random play over 20 runs. Screenshots go to
+`build/shots/`. Script commands are listed at the top of `ardurun.cpp`
+(`press`, `hold`, `frames`, `shot`, `expect-led`, `expect-sound`,
+`expect-eeprom`, `expect-stack-free`, `reset`, ...).
+
+```bash
+make -C emulator web-test
+```
+builds the browser player (Ardens compiled with Emscripten, fetched into
+`build/deps/emsdk`) into one HTML file, `build/web/zabardumaze-emulator.html`,
+and checks it in headless Chromium. Open the file to play; drop any other
+Arduboy `.hex` on the screen to run it instead.
+
+### Measured on the AVR build
+- Flash 21 062 B of 28 672 B (the last 4 KB is the bootloader); the image ends
+  at 0x5246.
+- RAM 2 145 B of 2 560 B for data and bss. Lowest stack seen: 302 B above the
+  data. All memory is static: no heap, no recursion (bomb chains use a queue),
+  so deeper floors don't use more stack.
+- The Arduboy2 boot logo takes about 3 s, during which buttons are ignored.
+
+### Known shortcuts
+Things that were cut or not verified:
+- **Not yet tried on a physical Arduboy.** Ardens emulates the 32u4, display,
+  LED and EEPROM closely, but real-device timing, sound volume and LED
+  brightness are unchecked.
+- The stack margin comes from the emulated play paths, not from a worst-case
+  static analysis.
+- The emulator soak never reaches floor 2 (random play doesn't find the
+  stairs), so deeper floors are covered only by the desktop tests
+  (`make -C test`).
+- Sound tests only check that a tone played, not its pitch.
+- Under emulation the seed is always `D4C3`, because the ADC noise used for
+  seeding is deterministic there. Real hardware varies.
+- In the published browser page, F2 (screenshot) does nothing, because
+  downloads are blocked there. It works when the HTML file is opened locally.
+- The web build uses emsdk 7.0.3 and ignores a binaryen version warning.
+
 ## Layout
 | Path | What |
 |---|---|

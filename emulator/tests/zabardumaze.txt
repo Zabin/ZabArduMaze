@@ -1,0 +1,76 @@
+# ZabArduMaze end to end on the real compiled .hex.
+# Waits are generous where the game is busy on real hardware: the Arduboy2
+# boot logo (~3 s) and floor generation plus EEPROM writes (several frames).
+
+# Boot logo, then the title screen. Arduboy2 lights the LED during boot,
+# so only check that it is off once the title is up.
+frames 200
+mark
+frames 30
+expect-not-blank
+expect-led off
+shot zm_title
+expect-eeprom 432 90         # save magic 'Z' written on first boot
+expect-eeprom 433 77         # 'M'
+expect-eeprom 437 0          # runs = 0
+
+# Start a run: intro screen, then play.
+press A
+frames 30
+shot zm_intro
+expect-eeprom 437 1          # runs = 1
+remember
+press A
+frames 10
+expect-changed
+shot zm_play
+
+# Drop a bomb: the LED blinks red and the fuse ticks.
+mark
+press A
+frames 50
+expect-led red
+expect-sound
+shot zm_bomb
+
+# Wait three turns standing on it: it explodes (noise burst) and costs a heart.
+mark
+press B
+press B
+press B
+frames 3
+expect-sound
+shot zm_blast
+
+# Hold B to pause, release to go back.
+hold B 40
+shot zm_pause
+remember
+frames 10
+expect-changed               # released B: back to the map
+
+# Stand on bombs until out of hearts: two more blasts after the first one.
+press A
+press B
+press B
+press B
+press B
+frames 10
+press A
+press B
+press B
+press B
+press B
+frames 60
+expect-eeprom 437 1          # still 1 run: nothing pressed "retry"
+shot zm_dead
+expect-eeprom 435 1          # best depth at 1x = 1
+
+# Reset like switching the console off and on: EEPROM survives.
+reset
+frames 200
+expect-eeprom 437 1
+shot zm_title_again
+
+# The deepest the stack went during all of this.
+expect-stack-free 96
