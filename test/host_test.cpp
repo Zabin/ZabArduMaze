@@ -76,6 +76,14 @@ static void testGeneration() {
         if (abs(x - a.startX) + abs(y - a.startY) <= 2)
           CHECK(getTile(x, y) != T_SOFT, "soft near start seed %u", seed);
 
+    // No water beside a soft block: bombs fizzle in water, so such a block
+    // could be impossible to break (found by the Monte Carlo generation check).
+    for (int y = 1; y < MAP_H - 1; y++)
+      for (int x = 1; x < MAP_W - 1; x++)
+        if (getTile(x, y) == T_WATER)
+          for (int k = 0; k < 4; k++)
+            CHECK(getTile(x + DX[k], y + DY[k]) != T_SOFT, "water beside soft seed %u", seed);
+
     // Stairs reachable, and every cell centre reachable.
     int d = tileDistance(a.startX, a.startY, a.stairsX, a.stairsY);
     CHECK(d > 0, "stairs unreachable seed %u", seed);

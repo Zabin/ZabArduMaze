@@ -170,6 +170,15 @@ static void decorate(uint8_t mod, uint8_t sx, uint8_t sy) {
   for (uint8_t y = 1; y < MAP_H - 1; y++)
     for (uint8_t x = 1; x < MAP_W - 1; x++)
       if (manhattan(x, y, sx, sy) <= 2 && getTile(x, y) == T_SOFT) setTile(x, y, T_FLOOR);
+  // Bombs fizzle in water, so no water beside a soft block: otherwise a block
+  // whose only approach is water could never be broken (a softlock).
+  if (mod == MOD_FLOODED)
+    for (uint8_t y = 1; y < MAP_H - 1; y++)
+      for (uint8_t x = 1; x < MAP_W - 1; x++) {
+        if (getTile(x, y) != T_WATER) continue;
+        for (uint8_t d = 0; d < 4; d++)
+          if (getTile(x + DX[d], y + DY[d]) == T_SOFT) { setTile(x, y, T_FLOOR); break; }
+      }
 }
 
 // BFS over cells from the start, treating soft walls as passable. The last
