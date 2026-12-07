@@ -163,21 +163,26 @@ the player bot as a reference point for comparing changes, not as how
 players will do. `tools/mc_dashboard.py` turns the report into the data files
 of the results dashboard.
 
-First full batch (5 000 runs per bot and mode):
-- **Water softlock (bug):** about 3.8% of floors from depth 3 can't be
-  finished with basic bombs. A soft block on the only way to the stairs can
-  only be reached from a water tile, and bombs fizzle in water. These are
-  Flooded floors, which also have the highest death rate (34% per floor at
-  1X against 9% for normal floors).
-- **Depth:** the player bot reaches median depth 6 at 1X and 3 at 2X (p90 11
+Latest full batch (current build, 5 000 runs per bot and mode; details and
+recommendations in `docs/PLAYTEST.md`):
+- **Generation:** 0 stuck or unreachable floors in 800 000. The first batch
+  found a water softlock on 3.8% of Flooded floors; it was fixed, then water
+  was removed.
+- **Depth:** the player bot reaches median depth 6 at 1X and 3 at 2X (p90 12
   and 5). With fog of war it reaches about half that.
-- **Deaths:** pacers cause most deaths on floors 1-2; stalkers take over from
-  depth 3. Own bombs cause 12% of deaths at 1X, and the hunter 10%.
+- **Deaths:** pacers cause 86% of deaths on floors 1-2 at 1X; stalkers take
+  over from depth 3. Own bombs cause 15% of deaths at 1X (23% from depth 10),
+  and the hunter 4%.
 - **Hunter at 2X:** it appears on 47% of the player bot's floors, because its
   120-turn timer is close to the median floor time (112 turns).
-- **Upgrades:** Spread, Shield, Remote and Heal are worth +0.6 to +0.9 depth
-  as a starting upgrade. Bombs, Pierce, Kick and Torch measure as flat, partly
-  because of the bot (it never kicks and sees the whole map).
+- **Upgrades:** Spread (+1.5 depth as a starting upgrade) and Wide (+1.2,
+  up from +0.4 before Wide got its longer fuse) are the strongest, then
+  Shield, Remote and Heal (+0.8 to +1.0). Bombs, Pierce, Kick and Torch
+  measure as flat, partly because of the bot (it never kicks and sees the
+  whole map).
+- **Free play:** the bot gets stuck in 8% of runs (25% before the fuse
+  change): short dead ends sealed by a soft block, where a long blast
+  can't be escaped.
 
 ## Emulator
 The real compiled `.hex` runs on [Ardens](https://github.com/tiberiusbrown/Ardens)
