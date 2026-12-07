@@ -71,5 +71,6 @@ Arduboy2 library and runs on an original (non-FX) Arduboy. User-facing docs:
 - Published artifacts: the browser emulator player and the Monte Carlo
   dashboard. Ask before republishing them.
 - Runs on the user's original Arduboy (built in the Arduino IDE on
-  Windows); sound volume confirmed good. LED brightness, frame rate and
-  generation time are not yet checked on the device.
+  Windows). Confirmed good on the device: sound volume, fuse and hunter
+  LEDs, the pause map, floor change time. Not specifically checked: frame
+  rate in the busiest scenes.

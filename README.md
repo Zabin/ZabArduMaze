@@ -238,10 +238,10 @@ Arduboy `.hex` on the screen to run it instead.
 
 ### Known shortcuts
 Things that were cut or not verified:
-- **Hardware checks are partial.** It builds in the Arduino IDE, runs on an
-  original Arduboy and the sound volume is good. LED brightness, frame rate
-  in busy scenes and the timings noted below haven't been checked on the
-  device.
+- **Checked on an original Arduboy:** it builds in the Arduino IDE and runs;
+  sound volume, the fuse and hunter LED signals, the pause map and the
+  floor change time are all fine. Frame rate in the busiest scenes (big
+  chains, many enemies) hasn't been looked at specifically.
 - The stack margin comes from the emulated play paths, not from a worst-case
   static analysis.
 - The emulator soak never reaches floor 2 (random play doesn't find the
@@ -255,9 +255,6 @@ Things that were cut or not verified:
 - The entrance check for sealed pockets is an approximation: it searches for
   an escape from each soft block's blast with the starting fuse and range
   (Wide 1 to 3), not every upgrade combination.
-- The floor map redraws every seen tile each frame while it is open (up to
-  961 small rectangles); fine at 60 fps in the emulator, not timed on
-  hardware.
 - In the published browser page, F2 (screenshot) does nothing, because
   downloads are blocked there. It works when the HTML file is opened locally.
 - The web build uses emsdk 7.0.3 and ignores a binaryen version warning.
