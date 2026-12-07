@@ -70,4 +70,6 @@ Arduboy2 library and runs on an original (non-FX) Arduboy. User-facing docs:
 - Check visual changes in emulator screenshots (`build/shots/`).
 - Published artifacts: the browser emulator player and the Monte Carlo
   dashboard. Ask before republishing them.
-- Not yet tried on a physical Arduboy.
+- Runs on the user's original Arduboy (built in the Arduino IDE on
+  Windows); sound volume confirmed good. LED brightness, frame rate and
+  generation time are not yet checked on the device.

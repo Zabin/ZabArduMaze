@@ -238,9 +238,10 @@ Arduboy `.hex` on the screen to run it instead.
 
 ### Known shortcuts
 Things that were cut or not verified:
-- **Not yet tried on a physical Arduboy.** Ardens emulates the 32u4, display,
-  LED and EEPROM closely, but real-device timing, sound volume and LED
-  brightness are unchecked.
+- **Hardware checks are partial.** It builds in the Arduino IDE, runs on an
+  original Arduboy and the sound volume is good. LED brightness, frame rate
+  in busy scenes and the timings noted below haven't been checked on the
+  device.
 - The stack margin comes from the emulated play paths, not from a worst-case
   static analysis.
 - The emulator soak never reaches floor 2 (random play doesn't find the

@@ -83,7 +83,7 @@ Map 240 B + visited 120 B + scent/scratch 240 B + enemies 48 B + bombs ~32 B + p
 - Build with `avr-size` checks after each step: RAM (data+bss) leaves stack headroom, flash under ~28 KB.
 - Generator test over many seeds (host-side C++ build of `maze.cpp`, or an emulator debug mode): every floor is connected, the stairs are reachable once soft blocks count as passable, the stairs are at least a minimum distance away, and generation is deterministic per seed.
 - Play test in the emulator at each difficulty: free play has no enemies, chain reactions resolve, fuse LED/tick timing reads well, and a duplicate upgrade applies its bonus.
-- Final test on hardware for LED, sound and frame rate.
+- Final test on hardware for LED, sound and frame rate. Done so far: runs on an original Arduboy, and the sound volume is good.
 
 ## Differences from the original plan
 - **Scent trail:** a 24-step ring buffer of the player's last positions instead of a decaying value per tile. Stalkers step onto the freshest trail tile next to them. It costs 49 bytes and no per-turn decay pass.
