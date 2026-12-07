@@ -81,7 +81,7 @@ static bool walkable(int8_t x, int8_t y) {
 static bool tryMove(Enemy& e, uint8_t d) {
   int8_t nx = e.x + DX[d], ny = e.y + DY[d];
   if (player.x == nx && player.y == ny) {
-    damagePlayer();
+    damagePlayer(e.type);
     e.dir = d;
     return true;
   }
@@ -165,7 +165,7 @@ static void hunt(Enemy& e) {
   for (uint8_t k = 0; k < n; k++) {
     uint8_t d = steps[k];
     int8_t nx = e.x + DX[d], ny = e.y + DY[d];
-    if (player.x == nx && player.y == ny) { damagePlayer(); return; }
+    if (player.x == nx && player.y == ny) { damagePlayer(E_HUNTER); return; }
     if (!inMap(nx, ny) || isBorder(nx, ny) || enemyAt(nx, ny) != NONE) continue;
     e.x = nx;
     e.y = ny;

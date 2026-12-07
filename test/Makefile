@@ -25,3 +25,15 @@ sim: sim_bin
 	mkdir -p shots
 	cd .. && ./test/sim_bin
 	python3 ../tools/pgm_to_png.py shots
+
+# Monte Carlo playtesting (see montecarlo.cpp and tools/mc_report.py).
+MC_SRC = ../ZabArduMaze/maze.cpp ../ZabArduMaze/world.cpp ../ZabArduMaze/bombs.cpp \
+      ../ZabArduMaze/enemies.cpp stub_feedback.cpp montecarlo.cpp
+
+mc: $(MC_SRC) ../ZabArduMaze/*.h
+	$(CXX) -std=c++11 -O2 -Wall -Wextra $(MC_SRC) -o $@
+
+mc_debug: $(MC_SRC) ../ZabArduMaze/*.h
+	$(CXX) $(CXXFLAGS) $(MC_SRC) -o $@
+
+.PHONY: run sim clean

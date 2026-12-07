@@ -8,6 +8,7 @@ Bomb bombs[MAX_BOMBS];
 // the queue can never hold more than MAX_BOMBS entries.
 static uint8_t queue[MAX_BOMBS];
 static uint8_t queueLen;
+static uint8_t blastSource;   // HitSource of the bomb now exploding
 
 // The blast overlay reuses the generation scratch buffer (121 bytes needed).
 #define blastBits scratch
@@ -139,7 +140,7 @@ static void blastTile(uint8_t x, uint8_t y, uint8_t pierce) {
   bitsSet(blastBits, (uint16_t)y * MAP_W + x);
   uint8_t e = enemyAt(x, y);
   if (e != NONE) hitEnemy(e, pierce);
-  if (player.x == x && player.y == y) damagePlayer();
+  if (player.x == x && player.y == y) damagePlayer(blastSource);
   uint8_t b = bombAt(x, y);
   if (b != NONE) queueBomb(b);
   uint8_t it = itemAt(x, y);
@@ -174,6 +175,7 @@ static void blastArm(uint8_t x0, uint8_t y0, int8_t dx, int8_t dy,
 static void explode(uint8_t i) {
   Bomb b = bombs[i];
   bombs[i].flags = 0;
+  blastSource = (b.flags & BF_ENEMY) ? HIT_ENEMY_BOMB : HIT_OWN_BOMB;
   blastTile(b.x, b.y, b.pierce);
   for (uint8_t d = 0; d < 4; d++) blastArm(b.x, b.y, DX[d], DY[d], b.range, b.pierce);
   if (b.spread) {

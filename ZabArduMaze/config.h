@@ -36,6 +36,9 @@ enum EnemyType : uint8_t {
   E_SPLITTER, E_KICKER, E_BOMBER, E_HUNTER, E_COUNT
 };
 
+// What last hurt the player (Game::lastHit): an EnemyType, or one of these.
+enum HitSource : uint8_t { HIT_NONE = 0, HIT_OWN_BOMB = E_COUNT, HIT_ENEMY_BOMB };
+
 // Player actions passed to worldPlayerAction().
 enum Action : uint8_t { A_UP = 0, A_RIGHT, A_DOWN, A_LEFT, A_BOMB, A_B };
 

@@ -1,3 +1,6 @@
 host_test
 sim_bin
 shots/
+mc
+mc_debug
+gmon.out

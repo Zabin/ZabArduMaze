@@ -63,8 +63,9 @@ uint8_t trailAge(uint8_t x, uint8_t y) {
 
 // ---------------------------------------------------------------- player
 
-void damagePlayer() {
+void damagePlayer(uint8_t source) {
   if (player.iframes || player.hp == 0) return;
+  game.lastHit = source;
   if (player.shield) {
     player.shield--;
     player.iframes = 2;
@@ -210,7 +211,7 @@ static uint8_t movePlayer(uint8_t dir) {
 
   if (enemyAt(nx, ny) != NONE) {
     // Bumping into an enemy hurts you. It still costs a turn.
-    damagePlayer();
+    damagePlayer(enemies[enemyAt(nx, ny)].type);
     return TURN_DONE;
   }
 

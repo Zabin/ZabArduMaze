@@ -39,6 +39,7 @@ struct Game {
   uint16_t turns;          // turns spent on this floor
   uint16_t hunterAt;       // turn the hunter appears (0 = never)
   bool hunterSpawned;
+  uint8_t lastHit;         // HitSource of the last damage (for stats)
   uint8_t bombSeq;
   FloorInfo floor;
   uint8_t trailX[TRAIL_LEN], trailY[TRAIL_LEN];
@@ -60,7 +61,7 @@ void worldNewFloor();                 // generates game.depth's floor
 uint8_t worldPlayerAction(uint8_t action);
 uint8_t lightRadius();
 bool isVisible(uint8_t x, uint8_t y);
-void damagePlayer();
+void damagePlayer(uint8_t source);   // source: EnemyType or HitSource
 uint8_t itemAt(uint8_t x, uint8_t y);
 void applyUpgrade(uint8_t type);
 // Trail age of a tile: 0 = newest, NONE = not on the trail.

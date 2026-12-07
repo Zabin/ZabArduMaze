@@ -64,6 +64,33 @@ runs the whole sketch against a mock of the Arduboy2 library with scripted
 button presses and writes screenshots to `test/shots/` (the mock uses its own
 small font, not the real Arduboy one).
 
+### Monte Carlo playtesting
+```bash
+tools/mc_run.sh
+```
+plays tens of thousands of seeded runs with scripted bots (`test/montecarlo.cpp`)
+and writes `build/mc/report.md`: depth reached per mode, death causes, hunter
+pressure, the value of each upgrade, floor modifiers, floor generation at
+scale (100 000 floors per depth) and the worst seeds. It takes about 15
+minutes on 4 cores; `RUNS=500 tools/mc_run.sh` is a quick version.
+
+The bots play fair (no free upgrades, the same actions as a player, a turn cap
+per floor so a stuck bot is counted):
+- **wanderer**: random moves and bombs, a floor for comparison.
+- **runner**: shortest way to the stairs, bombs soft blocks in the way, keeps
+  out of blast lines using a danger map built from fuses and ranges.
+- **player**: the runner, plus it picks up nearby items, bombs enemies in
+  line, avoids enemies and dead ends near them, and leaves before the hunter.
+
+By default bots see the whole map, so results are optimistic; `--fog` limits
+them to what the player has seen. To dig into one run:
+```bash
+test/mc --replay SEED --diff 1 --bot player
+```
+prints every turn and the map where the run ended. Bots aren't people: treat
+the player bot as a reference point for comparing changes, not as how
+players will do.
+
 ## Emulator
 The real compiled `.hex` runs on [Ardens](https://github.com/tiberiusbrown/Ardens)
 (an ATmega32u4 Arduboy emulator by Peter Brown, MIT licence, pinned at commit
