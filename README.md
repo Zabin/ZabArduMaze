@@ -48,6 +48,76 @@ The sketch is in `ZabArduMaze/` and needs only the
 arduino-cli compile --fqbn arduboy:avr:arduboy ZabArduMaze
 ```
 
+## Install on an original Arduboy (not FX)
+The game needs no FX flash chip: the whole game, graphics included, sits in
+the 32u4's own flash (about 21 KB of the 28 KB available), so it runs on the
+original 2016 Arduboy, on an Arduboy FX and on homemade Leonardo/Pro Micro
+builds with the standard pinout. Its save (best depths, run count, last seed)
+uses 9 bytes of EEPROM at address `0x1B0` (`0x1A0` past the Arduboy2 system
+area). Another game that writes the same bytes can wipe it: the game starts a
+fresh record when its 2-byte `ZM` marker is missing.
+
+Use a **data** USB cable (micro-USB on the original). Charge-only cables are
+common and show no serial port at all.
+
+### Option 1: build and upload from the Arduino IDE
+1. Install the [Arduino IDE](https://www.arduino.cc/en/software) (1.8 or 2.x).
+2. In *File > Preferences > Additional boards manager URLs* add
+   `https://arduboy.github.io/board-support/package_arduboy_index.json`
+   (or MrBlinky's
+   [homemade package](https://github.com/MrBlinky/Arduboy-homemade-package),
+   which also covers homemade builds and bundles the libraries).
+3. *Tools > Board > Boards Manager*: install **Arduboy**.
+4. *Sketch > Include Library > Manage Libraries*: install **Arduboy2**
+   (by MLXXXp).
+5. Open `ZabArduMaze/ZabArduMaze.ino`, choose *Tools > Board > Arduboy*,
+   choose the Arduboy's port, and press Upload. With the homemade package,
+   pick *Arduboy* as the board and leave the flash-chip option at none.
+
+`arduino-cli` does the same:
+```bash
+arduino-cli core install arduboy:avr --additional-urls https://arduboy.github.io/board-support/package_arduboy_index.json
+```
+```bash
+arduino-cli lib install Arduboy2
+```
+```bash
+arduino-cli compile --upload -p /dev/ttyACM0 --fqbn arduboy:avr:arduboy ZabArduMaze
+```
+
+### Option 2: upload a prebuilt `.hex`
+Build the hex with `tools/build_hex.sh ZabArduMaze` (it lands in
+`build/ZabArduMaze/ZabArduMaze.hex`) or with *Sketch > Export compiled Binary*
+in the IDE. Then use any one of these:
+- **[Arduboy Cloud](https://cloud.arduboy.com/)** in Chrome or Edge: connect
+  the Arduboy and flash the `.hex` from the browser.
+- **[Arduboy Python Utilities](https://github.com/MrBlinky/Arduboy-Python-Utilities)**
+  (`uploader.py ZabArduMaze.hex`), which handles the bootloader reset itself
+  and runs on Windows, macOS and Linux.
+- **avrdude** by hand. The Arduboy only listens for an upload for about 8
+  seconds after a reset into its bootloader. Opening the port at 1200 baud
+  does that reset; the port may come back under a different name:
+  ```bash
+  stty -F /dev/ttyACM0 1200
+  ```
+  ```bash
+  avrdude -p atmega32u4 -c avr109 -P /dev/ttyACM0 -b 57600 -D -U flash:w:build/ZabArduMaze/ZabArduMaze.hex:i
+  ```
+  On macOS the port is `/dev/cu.usbmodem*`, on Windows a `COM` port (use the
+  IDE's Serial Monitor at 1200 baud, or the reset button, to start the
+  bootloader).
+
+### If the upload can't find the Arduboy
+- Turn the Arduboy on: it does not appear on USB while switched off.
+- If the port never appears, or disappears when the game starts, hold **UP**
+  while switching on. This is the Arduboy2 *flashlight* mode: the screen goes
+  white and the game doesn't start, but USB stays up, so the upload can go
+  through.
+- If that fails too, press the reset button on the back (a pin hole on the
+  original) just as the IDE starts uploading, so the bootloader is waiting.
+- On Linux, add yourself to the `dialout` group (or `uucp` on Arch) for
+  access to `/dev/ttyACM0`, then log in again.
+
 ## Tests
 The game logic is plain C++, so it builds and runs on a desktop:
 ```bash
