@@ -82,13 +82,15 @@ static bool bombCanEnter(int8_t x, int8_t y, bool passEnemies) {
   return true;
 }
 
+uint8_t playerFuse() {
+  if (player.upg[U_REMOTE]) return 8;   // remote: the fuse is a fallback timer
+  uint8_t w = player.upg[U_WIDE];
+  return FUSE_BASE + (w > WIDE_FUSE_FREE ? w - WIDE_FUSE_FREE : 0);
+}
+
 bool placePlayerBomb() {
-  if (getTile(player.x, player.y) == T_WATER) {
-    fbFizzle();
-    return false;
-  }
   if (playerBombCount() >= 1 + player.upg[U_CAP]) return false;
-  uint8_t fuse = player.upg[U_REMOTE] ? 8 : 3;   // remote: fuse is a fallback timer
+  uint8_t fuse = playerFuse();
   if (!placeBomb(player.x, player.y, fuse, 0,
                  1 + player.upg[U_WIDE], player.upg[U_SPREAD], player.upg[U_PIERCE]))
     return false;
@@ -100,7 +102,7 @@ bool placePlayerBomb() {
     for (uint8_t n = 0; n < extras; n++) {
       x += DX[player.facing];
       y += DY[player.facing];
-      if (!bombCanEnter(x, y, false) || getTile(x, y) == T_WATER) break;
+      if (!bombCanEnter(x, y, false)) break;
       if (!placeBomb(x, y, fuse, BF_SMALL, 1, 0, 0)) break;
     }
   }

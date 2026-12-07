@@ -28,7 +28,8 @@ static bool newBest;
 #define HOLD_PAUSE 30
 
 static uint16_t randomSeed16() {
-  uint16_t s = random(1, 65535);
+  fxSeed(arduboy.frameCount);   // when the button was pressed adds entropy
+  uint16_t s = fxRand();
   return s ? s : 1;
 }
 
@@ -231,8 +232,8 @@ static void updateDead() {
 void setup() {
   arduboy.begin();
   arduboy.setFrameRate(60);
-  arduboy.initRandomSeed();
   fbBegin();
+  fxSeed((uint16_t)arduboy.generateRandomSeed());
   saveLoad();
   seed = randomSeed16();
 }

@@ -47,7 +47,7 @@ static int tileDistance(int sx, int sy, int tx, int ty) {
 static void testGeneration() {
   int minStairs = 1000;
   long totalStairs = 0;
-  int mods[6] = {0};
+  int mods[MOD_COUNT] = {0};
   const int N = 3000;
   for (int s = 0; s < N; s++) {
     uint16_t seed = floorSeed(0x1234 + s * 7, (s % 20) + 1);
@@ -76,13 +76,10 @@ static void testGeneration() {
         if (abs(x - a.startX) + abs(y - a.startY) <= 2)
           CHECK(getTile(x, y) != T_SOFT, "soft near start seed %u", seed);
 
-    // No water beside a soft block: bombs fizzle in water, so such a block
-    // could be impossible to break (found by the Monte Carlo generation check).
-    for (int y = 1; y < MAP_H - 1; y++)
-      for (int x = 1; x < MAP_W - 1; x++)
-        if (getTile(x, y) == T_WATER)
-          for (int k = 0; k < 4; k++)
-            CHECK(getTile(x + DX[k], y + DY[k]) != T_SOFT, "water beside soft seed %u", seed);
+    // Only floor, hard and soft tiles (value 3 is unused since water went).
+    for (int y = 0; y < MAP_H; y++)
+      for (int x = 0; x < MAP_W; x++)
+        CHECK(getTile(x, y) <= T_SOFT, "unknown tile seed %u", seed);
 
     // Stairs reachable, and every cell centre reachable.
     int d = tileDistance(a.startX, a.startY, a.stairsX, a.stairsY);
@@ -97,8 +94,8 @@ static void testGeneration() {
     }
     if (s % 100 == 0) {}   // cell check is slow; fine for 3000 seeds
   }
-  printf("generation: %d floors, stairs path min %d avg %ld tiles, modifiers none/dark/brittle/crowded/flooded/quiet = %d/%d/%d/%d/%d/%d\n",
-         N, minStairs, totalStairs / N, mods[0], mods[1], mods[2], mods[3], mods[4], mods[5]);
+  printf("generation: %d floors, stairs path min %d avg %ld tiles, modifiers none/dark/brittle/crowded/quiet = %d/%d/%d/%d/%d\n",
+         N, minStairs, totalStairs / N, mods[0], mods[1], mods[2], mods[3], mods[4]);
   CHECK(minStairs >= 10, "stairs too close (%d)", minStairs);
 }
 
@@ -181,10 +178,16 @@ static void testBombs() {
   setTile(16, 15, T_SOFT);
   setTile(17, 15, T_SOFT);
   worldPlayerAction(A_BOMB);
+  CHECK(playerFuse() == FUSE_BASE + 1, "second Wide adds a fuse turn");
   worldPlayerAction(A_UP);
   worldPlayerAction(A_UP);
   worldPlayerAction(A_B);
+  worldPlayerAction(A_B);
   CHECK(getTile(16, 15) == T_FLOOR && getTile(17, 15) == T_FLOOR, "pierce breaks both soft blocks");
+  player.upg[U_WIDE] = 1;
+  CHECK(playerFuse() == FUSE_BASE, "first Wide keeps the base fuse");
+  player.upg[U_WIDE] = 3;
+  CHECK(playerFuse() == FUSE_BASE + 2, "third Wide adds two fuse turns");
   player.upg[U_PIERCE] = 0;
   player.upg[U_WIDE] = 0;
 
@@ -221,11 +224,7 @@ static void testBombs() {
   worldPlayerAction(A_BOMB);
   CHECK(bombAt(15, 16) != NONE && bombAt(15, 18) != NONE && bombAt(15, 19) == NONE, "cluster 2 lays 3 extras");
 
-  // Water: no bombing.
-  openArena();
   player.upg[U_CLUSTER] = 0;
-  setTile(15, 15, T_WATER);
-  CHECK(worldPlayerAction(A_BOMB) == TURN_NONE, "no bomb in water");
 
   // Upgrade caps and duplicates.
   memset(player.upg, 0, sizeof(player.upg));
@@ -269,7 +268,7 @@ static uint8_t botAction() {
       for (int d = 0; d < 4; d++) {
         int nx = player.x + DX[d], ny = player.y + DY[d];
         uint8_t t = getTile(nx, ny);
-        if ((t != T_FLOOR && t != T_WATER) || bombAt(nx, ny) != NONE || enemyAt(nx, ny) != NONE) continue;
+        if (t != T_FLOOR || bombAt(nx, ny) != NONE || enemyAt(nx, ny) != NONE) continue;
         int dd = stairsDist[ny * MAP_W + nx];
         if (dd > bestD) { bestD = dd; best = d; }
       }
@@ -286,7 +285,6 @@ static uint8_t botAction() {
   if (best < 0) return rand() % 4;
   int nx = player.x + DX[best], ny = player.y + DY[best];
   if (getTile(nx, ny) == T_SOFT) {
-    if (getTile(player.x, player.y) == T_WATER) return rand() % 4;
     retreat = 4;
     return A_BOMB;
   }
@@ -345,7 +343,7 @@ static void testRandomPlay() {
       turnsTotal++;
       CHECK(inMap(player.x, player.y), "player out of map");
       uint8_t pt = getTile(player.x, player.y);
-      CHECK(pt == T_FLOOR || pt == T_WATER, "player inside wall");
+      CHECK(pt == T_FLOOR, "player inside wall");
       int live = 0;
       for (int i = 0; i < MAX_ENEMIES; i++) {
         Enemy& e = enemies[i];
@@ -355,7 +353,7 @@ static void testRandomPlay() {
         CHECK(inMap(e.x, e.y) && !isBorder(e.x, e.y), "enemy out of map");
         if (e.type != E_HUNTER) {
           uint8_t et = getTile(e.x, e.y);
-          CHECK(et == T_FLOOR || et == T_WATER, "enemy %d inside wall", e.type);
+          CHECK(et == T_FLOOR, "enemy %d inside wall", e.type);
         }
         CHECK(!(e.x == player.x && e.y == player.y), "enemy on player");
       }

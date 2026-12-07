@@ -4,3 +4,4 @@ shots/
 mc
 mc_debug
 gmon.out
+mc_fuse_*

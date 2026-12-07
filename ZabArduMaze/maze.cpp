@@ -62,7 +62,7 @@ static inline uint8_t cellX(uint8_t c) { return c % CELLS_W; }
 static inline uint8_t cellY(uint8_t c) { return c / CELLS_W; }
 static inline uint8_t tileOf(uint8_t cellCoord) { return cellCoord * 2 + 1; }
 
-static bool isOpen(uint8_t t) { return t == T_FLOOR || t == T_WATER; }
+static bool isOpen(uint8_t t) { return t == T_FLOOR; }
 
 uint8_t openNeighbours(uint8_t x, uint8_t y) {
   uint8_t n = 0;
@@ -74,7 +74,7 @@ uint8_t openNeighbours(uint8_t x, uint8_t y) {
 }
 
 // Is the wall between this cell and its neighbour in direction d passable
-// (floor, water or soft)? Used for the cell-level BFS.
+// (floor or soft)? Used for the cell-level BFS.
 static bool cellLinked(uint8_t cx, uint8_t cy, uint8_t d) {
   return getTile(tileOf(cx) + DX[d], tileOf(cy) + DY[d]) != T_HARD;
 }
@@ -147,8 +147,8 @@ static uint8_t manhattan(uint8_t ax, uint8_t ay, uint8_t bx, uint8_t by) {
   return (ax > bx ? ax - bx : bx - ax) + (ay > by ? ay - by : by - ay);
 }
 
-// Sprinkle breakable blocks, and water on flooded floors. Soft blocks never
-// trap the player: the player always has at least one bomb.
+// Sprinkle breakable blocks. Soft blocks never trap the player: the player
+// always has at least one bomb.
 static void decorate(uint8_t mod, uint8_t sx, uint8_t sy) {
   uint8_t wallPct = (mod == MOD_BRITTLE) ? 35 : 10;
   uint8_t floorPct = (mod == MOD_BRITTLE) ? 15 : 6;
@@ -160,9 +160,7 @@ static void decorate(uint8_t mod, uint8_t sx, uint8_t sy) {
       if (t == T_HARD && between && rngRange(100) < wallPct) {
         setTile(x, y, T_SOFT);
       } else if (t == T_FLOOR && !nearStart) {
-        uint8_t r = rngRange(100);
-        if (r < floorPct) setTile(x, y, T_SOFT);
-        else if (mod == MOD_FLOODED && r < floorPct + 25) setTile(x, y, T_WATER);
+        if (rngRange(100) < floorPct) setTile(x, y, T_SOFT);
       }
     }
   }
@@ -170,15 +168,6 @@ static void decorate(uint8_t mod, uint8_t sx, uint8_t sy) {
   for (uint8_t y = 1; y < MAP_H - 1; y++)
     for (uint8_t x = 1; x < MAP_W - 1; x++)
       if (manhattan(x, y, sx, sy) <= 2 && getTile(x, y) == T_SOFT) setTile(x, y, T_FLOOR);
-  // Bombs fizzle in water, so no water beside a soft block: otherwise a block
-  // whose only approach is water could never be broken (a softlock).
-  if (mod == MOD_FLOODED)
-    for (uint8_t y = 1; y < MAP_H - 1; y++)
-      for (uint8_t x = 1; x < MAP_W - 1; x++) {
-        if (getTile(x, y) != T_WATER) continue;
-        for (uint8_t d = 0; d < 4; d++)
-          if (getTile(x + DX[d], y + DY[d]) == T_SOFT) { setTile(x, y, T_FLOOR); break; }
-      }
 }
 
 // BFS over cells from the start, treating soft walls as passable. The last
@@ -214,7 +203,7 @@ void generateFloor(uint16_t seed, uint8_t depth, FloorInfo& info) {
   // Floor modifier: none on the first floors, then picked by the seed.
   uint8_t m = rngRange(8);
   info.modifier = MOD_NONE;
-  if (depth >= 3 && m >= 3) info.modifier = m - 2;   // 1..5
+  if (depth >= 3 && m >= 4) info.modifier = m - 3;   // 1..4, on half the floors
 
   uint8_t startCell = rngRange(NUM_CELLS);
   carve(startCell);

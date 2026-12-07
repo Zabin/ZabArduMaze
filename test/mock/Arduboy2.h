@@ -56,6 +56,7 @@ class Arduboy2 {
   void begin() { clear(); }
   void setFrameRate(uint8_t) {}
   void initRandomSeed() {}
+  static unsigned long generateRandomSeed() { return 0xD4C3; }
   bool nextFrame() { frameCount++; return true; }
   void pollButtons() { prev = cur; cur = mockButtons; }
   bool pressed(uint8_t b) { return (cur & b) == b; }

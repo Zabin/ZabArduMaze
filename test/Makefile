@@ -37,3 +37,7 @@ mc_debug: $(MC_SRC) ../ZabArduMaze/*.h
 	$(CXX) $(CXXFLAGS) $(MC_SRC) -o $@
 
 .PHONY: run sim clean
+
+# Variants of the fuse rule for comparing (config.h WIDE_FUSE_FREE).
+mc_fuse_%: $(MC_SRC) ../ZabArduMaze/*.h
+	$(CXX) -std=c++11 -O2 -Wall -Wextra -DWIDE_FUSE_FREE=$* $(MC_SRC) -o $@

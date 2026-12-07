@@ -15,15 +15,26 @@
 #define MAX_ITEMS   4
 #define TRAIL_LEN   24
 #define MAX_HP      3
+
+// Player bomb fuse: turns the player has to get clear. The first
+// WIDE_FUSE_FREE levels of Wide come with no extra fuse; each level after
+// that adds a turn, so a long blast stays escapable (see "Upgrades" in the
+// README). The test build overrides WIDE_FUSE_FREE to compare rules.
+#define FUSE_BASE   3
+#ifndef WIDE_FUSE_FREE
+#define WIDE_FUSE_FREE 1
+#endif
 #define NONE        0xFF
 
-enum Tile : uint8_t { T_FLOOR = 0, T_HARD = 1, T_SOFT = 2, T_WATER = 3 };
+// Tiles are 2 bits. Value 3 is free (it was water, removed with the Flooded
+// modifier).
+enum Tile : uint8_t { T_FLOOR = 0, T_HARD = 1, T_SOFT = 2 };
 
 enum Dir : uint8_t { D_UP = 0, D_RIGHT = 1, D_DOWN = 2, D_LEFT = 3 };
 extern const int8_t DX[4];
 extern const int8_t DY[4];
 
-enum Modifier : uint8_t { MOD_NONE = 0, MOD_DARK, MOD_BRITTLE, MOD_CROWDED, MOD_FLOODED, MOD_QUIET };
+enum Modifier : uint8_t { MOD_NONE = 0, MOD_DARK, MOD_BRITTLE, MOD_CROWDED, MOD_QUIET, MOD_COUNT };
 
 // Upgrades. Index 0 is unused so an item type of 0 can mean "no item".
 enum Upgrade : uint8_t {

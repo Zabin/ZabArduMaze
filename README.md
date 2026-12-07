@@ -22,12 +22,13 @@ last seed, and left/right step through seeds so you can share one.
 
 **Upgrades** (all equally likely, picked by the floor seed; a second copy of a
 flag upgrade gives a bonus):
-Bombs +1, Wide (range), Spread (diagonals), Pierce (through blocks; level 2 also
+Bombs +1, Wide (range +1; from the second Wide on, also +1 turn of fuse so
+you can still outrun it), Spread (diagonals), Pierce (through blocks; level 2 also
 through one wall), Cluster (extra small bombs), Remote (level 2: one bomb at a
 time), Kick (level 2: slides further and over enemies), Heal, Shield, Torch.
 
-**Floor modifiers** from depth 3: Dark, Brittle, Crowded, Flooded (no bombs in
-water), Quiet (few enemies, the hunter comes sooner).
+**Floor modifiers** from depth 3, on about half the floors: Dark, Brittle,
+Crowded, Quiet (few enemies, the hunter comes sooner).
 
 **The hunter:** stay too long on a floor (240 turns at 1X, 120 at 2X, half that
 on Quiet floors; never in FREE) and a flickering wraith comes for you through
@@ -229,8 +230,8 @@ Things that were cut or not verified:
   stairs), so deeper floors are covered only by the desktop tests
   (`make -C test`).
 - Sound tests only check that a tone played, not its pitch.
-- Under emulation the seed is always `D4C3`, because the ADC noise used for
-  seeding is deterministic there. Real hardware varies.
+- Under emulation the first seed is always `6A37`, because the ADC noise used
+  for seeding is deterministic there. Real hardware varies.
 - In the published browser page, F2 (screenshot) does nothing, because
   downloads are blocked there. It works when the HTML file is opened locally.
 - The web build uses emsdk 7.0.3 and ignores a binaryen version warning.

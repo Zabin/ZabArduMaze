@@ -34,7 +34,7 @@ def main():
         summary.append({"bot": bot, "mode": MODES[diff], "runs": s["runs"], "median": s["median"],
                         "p25": s["p25"], "p75": s["p75"], "p90": s["p90"], "max": s["max"],
                         "dead": round(s["dead"], 4), "stuck": round(s["stuck"], 4),
-                        "stuck_flooded": sk.get("flooded", 0), "stuck_hunter": sk.get("hunter", 0),
+                        "stuck_hunter": sk.get("hunter", 0),
                         "stuck_other": sk.get("other", 0), "fog": "no"})
         if bot != "wanderer":
             for i, v in enumerate(s["survival"]):
@@ -44,7 +44,6 @@ def main():
         summary.append({"bot": "player", "mode": MODES[diff], "runs": s["runs"], "median": s["median"],
                         "p25": s["p25"], "p75": s["p75"], "p90": s["p90"], "max": s["max"],
                         "dead": round(s["dead"], 4), "stuck": round(s["stuck"], 4),
-                        "stuck_flooded": s["stuck_kinds"].get("flooded", 0),
                         "stuck_hunter": s["stuck_kinds"].get("hunter", 0),
                         "stuck_other": s["stuck_kinds"].get("other", 0), "fog": "yes"})
     write("summary", summary, src + ", section A")
@@ -91,7 +90,6 @@ def main():
     write("modifiers", mods, src + ", section E")
 
     gen = [{"depth": r["depth"], "floors": r["floors"], "stairs_unreachable": r["stairs_unreachable"],
-            "water_softlock": r["water_softlock"], "softlock_rate": round(r["water_softlock"] / r["floors"], 4),
             "mean_path": r["mean_path"], "max_path": r["max_path"], "soft_on_path": r["mean_soft_on_path"],
             "enemies_1x": r["mean_enemies_1x"], "enemies_2x": r["mean_enemies_2x"]} for r in rep["F"]]
     write("generation", gen, "build/mc/gen.csv from test/mc --gen 100000")

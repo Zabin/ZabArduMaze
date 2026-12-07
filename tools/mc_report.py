@@ -44,8 +44,6 @@ def pct(xs, p):
 
 
 def stuck_kind(f):
-    if f["modifier"] == "flooded":
-        return "flooded"
     if f["hunter_spawned"]:
         return "hunter"
     return "other"
@@ -204,7 +202,7 @@ def main():
         target("No upgrade that does nothing (delta within noise)", deltas, not flat,
                "flat: " + (", ".join(flat) or "none"))
     if rep["F"]:
-        bad = sum(r["stairs_unreachable"] + r["water_softlock"] for r in rep["F"])
+        bad = sum(r["stairs_unreachable"] for r in rep["F"])
         n = sum(r["floors"] for r in rep["F"])
         target("Generation: no stuck or unreachable floors", bad, bad == 0, f"{bad} of {n}")
 
@@ -218,14 +216,14 @@ def write_md(rep):
     for t in rep["targets"]:
         L.append(f"| {t['name']} | {t['value']} | {'pass' if t['ok'] else '**miss**'} |")
     L += ["", "## A. Depth reached", "",
-          "| Bot | Mode | Runs | Median | p25-p75 | p90 | Max | Dead | Stuck | Stuck: flooded / hunter / other |",
+          "| Bot | Mode | Runs | Median | p25-p75 | p90 | Max | Dead | Stuck | Stuck: hunter / other |",
           "|---|---|---|---|---|---|---|---|---|---|"]
     for k, s in rep["A"].items():
         bot, diff = k.rsplit("_", 1)
         sk = s["stuck_kinds"]
         L.append(f"| {bot} | {MODES[int(diff)]} | {s['runs']} | {s['median']} | {s['p25']}-{s['p75']} | "
                  f"{s['p90']} | {s['max']} | {s['dead']:.0%} | {s['stuck']:.0%} | "
-                 f"{sk.get('flooded', 0)} / {sk.get('hunter', 0)} / {sk.get('other', 0)} |")
+                 f"{sk.get('hunter', 0)} / {sk.get('other', 0)} |")
     if rep["fog"]:
         L += ["", "With fog of war (player bot knows only what it has seen):", ""]
         for diff, s in rep["fog"].items():
@@ -269,11 +267,11 @@ def write_md(rep):
             L.append(f"| {m} | {s['floors']} | {s['death_rate']:.1%} | {s['stuck_rate']:.1%} | {s['turns']} | {s['hp_lost']} |")
         L.append("")
     if rep["F"]:
-        L += ["## F. Floor generation", "", "| Depth | Floors | Stairs unreachable | Water softlock | "
+        L += ["## F. Floor generation", "", "| Depth | Floors | Stairs unreachable | "
               "Items unreachable | Mean path | Max path | Soft blocks on path | Enemies 1x | Enemies 2x |",
-              "|---|---|---|---|---|---|---|---|---|---|"]
+              "|---|---|---|---|---|---|---|---|---|"]
         for r in rep["F"]:
-            L.append(f"| {r['depth']} | {r['floors']} | {r['stairs_unreachable']} | {r['water_softlock']} | "
+            L.append(f"| {r['depth']} | {r['floors']} | {r['stairs_unreachable']} | "
                      f"{r['items_unreachable']} | {r['mean_path']} | {r['max_path']} | {r['mean_soft_on_path']} | "
                      f"{r['mean_enemies_1x']} | {r['mean_enemies_2x']} |")
     if rep["G"]:

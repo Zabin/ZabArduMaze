@@ -145,7 +145,7 @@ static void kicker(Enemy& e) {
 static void bomber(Enemy& e) {
   if (e.timer < 255) e.timer++;
   if (e.timer >= 8 && rngRange(3) == 0 && bombAt(e.x, e.y) == NONE &&
-      getTile(e.x, e.y) != T_WATER && dist(e.x, e.y, player.x, player.y) > 1) {
+      dist(e.x, e.y, player.x, player.y) > 1) {
     if (placeBomb(e.x, e.y, 3, BF_ENEMY, 1, 0, 0)) {
       e.timer = 0;
       e.dir = (e.dir + 2) & 3;

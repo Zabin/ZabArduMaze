@@ -77,6 +77,7 @@ uint8_t playerBombCount();            // counts toward the cap
 uint8_t playerBombsOnMap();           // any bomb the player owns
 bool placeBomb(uint8_t x, uint8_t y, uint8_t fuse, uint8_t flags,
                uint8_t range, uint8_t spread, uint8_t pierce);
+uint8_t playerFuse();                 // fuse of a bomb the player drops now
 bool placePlayerBomb();
 void remoteDetonate(bool oldestOnly);
 void tickBombs();

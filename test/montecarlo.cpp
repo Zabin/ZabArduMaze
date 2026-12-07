@@ -6,6 +6,7 @@
 //       writes build/mc/x.runs.csv and build/mc/x.floors.csv
 //   test/mc --replay SEED --diff 1 --bot player     turn-by-turn trace
 //   test/mc --gen 100000                            floor generation at scale
+//   test/mc --escape 2000                           how escapable each blast shape is
 //
 // Bots play fair: no free upgrades, the same actions as a player, and a turn
 // cap per floor so a stuck bot is counted instead of hidden.
@@ -36,10 +37,12 @@ struct Options {
   Bot bot = BOT_PLAYER;
   bool fog = false;
   int startUpg = 0;      // apply this upgrade at the start of every run
+  int startUpgN = 1;     // ... this many times (--start-upg wide:3)
   int floorCap = 1500;   // turns on one floor before the run counts as stuck
   int maxDepth = 60;     // stop a run here (counts as "maxdepth")
   int replay = -1;       // seed to trace
   long gen = 0;          // floors per depth for the generation check
+  bool escape = false;   // --escape FLOORS: bomb escape check instead
   std::string out;
 };
 static Options opt;
@@ -49,7 +52,7 @@ static const char* ACT_NAMES[] = {"up", "right", "down", "left", "bomb", "B"};
 static const char* BOT_NAMES[] = {"wanderer", "runner", "player"};
 static const char* UPG_NAMES[] = {"none", "bombs", "wide", "spread", "pierce", "cluster",
                                   "remote", "kick", "heal", "shield", "torch"};
-static const char* MOD_NAMES[] = {"none", "dark", "brittle", "crowded", "flooded", "quiet"};
+static const char* MOD_NAMES[] = {"none", "dark", "brittle", "crowded", "quiet"};
 static const char* HIT_NAMES[] = {"none", "pacer", "wanderer", "stalker", "armored", "splitter",
                                   "kicker", "bomber", "hunter", "own_bomb", "enemy_bomb"};
 
@@ -58,7 +61,7 @@ static const char* HIT_NAMES[] = {"none", "pacer", "wanderer", "stalker", "armor
 static bool passable(int x, int y) {
   if (!inMap(x, y)) return false;
   uint8_t t = getTile(x, y);
-  return t == T_FLOOR || t == T_WATER;
+  return t == T_FLOOR;
 }
 
 // What the bot knows. Without --fog it knows everything.
@@ -133,7 +136,7 @@ static std::vector<SimBomb> knownBombs() {
 
 // The bombs the player would add by pressing A now (main bomb + cluster).
 static void hypotheticalBombs(std::vector<SimBomb>& v) {
-  uint8_t fuse = player.upg[U_REMOTE] ? 8 : 3;
+  uint8_t fuse = playerFuse();
   v.push_back({player.x, player.y, 1 + fuse, 1 + player.upg[U_WIDE], player.upg[U_SPREAD],
                player.upg[U_PIERCE], true});
   if (player.upg[U_CLUSTER]) {
@@ -142,7 +145,7 @@ static void hypotheticalBombs(std::vector<SimBomb>& v) {
     for (int n = 0; n < extras; n++) {
       x += DX[player.facing];
       y += DY[player.facing];
-      if (!passable(x, y) || getTile(x, y) == T_WATER || bombOn(x, y) ||
+      if (!passable(x, y) || bombOn(x, y) ||
           enemyGrid[y][x] >= 0)
         break;
       v.push_back({x, y, 1 + fuse, 1, 0, 0, true});
@@ -205,8 +208,6 @@ static bool canEscape(int x0, int y0, int k0) {
 // ---------------------------------------------------------------- distance field
 
 static int dist[MAP_H][MAP_W];
-// Soft blocks the bot gave up on this floor (it could only reach them from water).
-static bool bannedSoft[MAP_H][MAP_W];
 // Consecutive turns the bot has waited; a long wait means it is boxed in.
 static int waitStreak;
 #define SOFT_COST 8   // a soft block costs a bomb cycle to get through
@@ -217,7 +218,7 @@ static int tileCost(int x, int y, bool avoidEnemies) {
   int step;
   if (!knownTile(x, y)) step = 2;   // unexplored: assume open
   else if (passable(x, y)) step = 1;
-  else if (getTile(x, y) == T_SOFT && !bannedSoft[y][x]) step = SOFT_COST;
+  else if (getTile(x, y) == T_SOFT) step = SOFT_COST;
   else return -1;
   if (bombOn(x, y)) step += 4;
   if (avoidEnemies && enemyKnownAt(x, y) >= 0) step += 6;
@@ -332,7 +333,7 @@ static int nearestEnemy(int x, int y) { return enemyDist[y][x]; }
 static bool ownBombsOnMap() { return playerBombsOnMap() > 0; }
 
 static bool canPlaceBomb() {
-  return getTile(player.x, player.y) != T_WATER && bombAt(player.x, player.y) == NONE &&
+  return bombAt(player.x, player.y) == NONE &&
          playerBombCount() < 1 + player.upg[U_CAP];
 }
 
@@ -415,15 +416,6 @@ static uint8_t smartAction(bool careful) {
   for (int d = 0; d < 4; d++) {
     int nx = player.x + DX[d], ny = player.y + DY[d];
     if (passable(nx, ny) && !bombOn(nx, ny) && dist[ny][nx] < here) bestOpenIsWorse = false;
-  }
-  // Bombs fizzle in water: if the way on is a soft block and we stand in
-  // water with no better step, give up on that block and look for another way.
-  if (softNext && bestOpenIsWorse && getTile(player.x, player.y) == T_WATER) {
-    for (int d = 0; d < 4; d++) {
-      int nx = player.x + DX[d], ny = player.y + DY[d];
-      if (inMap(nx, ny) && getTile(nx, ny) == T_SOFT) bannedSoft[ny][nx] = true;
-    }
-    return smartAction(careful);
   }
   bool wantBomb = (softNext && bestOpenIsWorse) || (careful && !hunterDue && bombWouldHitEnemy());
   if (canPlaceBomb() && wantBomb && bombIsSafe()) return A_BOMB;
@@ -555,7 +547,7 @@ static RunStats playRun(uint16_t seed, bool trace) {
   r.seed = seed;
   rnd.seed(seed * 2654435761u + opt.bot);
   worldNewRun(seed, opt.diff);
-  if (opt.startUpg) applyUpgrade(opt.startUpg);
+  for (int n = 0; opt.startUpg && n < opt.startUpgN; n++) applyUpgrade(opt.startUpg);
   worldNewFloor();
 
   FloorStats f;
@@ -565,7 +557,6 @@ static RunStats playRun(uint16_t seed, bool trace) {
     f.modifier = game.floor.modifier;
     f.hpStart = player.hp;
     f.itemsOffered = itemCount();
-    memset(bannedSoft, 0, sizeof(bannedSoft));
     waitStreak = 0;
   };
   startFloor();
@@ -643,37 +634,13 @@ static RunStats playRun(uint16_t seed, bool trace) {
 
 // ---------------------------------------------------------------- generation check
 
-// Can the stairs be reached from the start if a soft block can only be
-// bombed from a dry tile next to it (a basic bomb has range 1 and fizzles
-// in water)?
-static bool reachableDryBombing() {
-  static uint8_t seen[MAP_H][MAP_W];
-  memset(seen, 0, sizeof(seen));
-  std::vector<int> q{game.floor.startY * MAP_W + game.floor.startX};
-  seen[game.floor.startY][game.floor.startX] = 1;
-  for (size_t i = 0; i < q.size(); i++) {
-    int x = q[i] % MAP_W, y = q[i] / MAP_W;
-    if (x == game.floor.stairsX && y == game.floor.stairsY) return true;
-    for (int d = 0; d < 4; d++) {
-      int nx = x + DX[d], ny = y + DY[d];
-      if (!inMap(nx, ny) || seen[ny][nx]) continue;
-      uint8_t t = getTile(nx, ny);
-      if (t == T_HARD) continue;
-      if (t == T_SOFT && getTile(x, y) == T_WATER) continue;   // would fizzle here
-      seen[ny][nx] = 1;
-      q.push_back(ny * MAP_W + nx);
-    }
-  }
-  return false;
-}
-
 // 0-1 BFS from start: fewest soft blocks on a way to the stairs, and length.
 static void genCheck() {
   static const int DEPTHS[] = {1, 3, 5, 8, 12, 16, 20, 30};
   printf("depth,floors,stairs_unreachable,items_unreachable,mean_path,max_path,mean_soft_on_path,"
-         "mean_items,mean_enemies_1x,mean_enemies_2x,start_enemy_too_close,water_softlock\n");
+         "mean_items,mean_enemies_1x,mean_enemies_2x,start_enemy_too_close\n");
   for (int depth : DEPTHS) {
-    long unreachable = 0, itemsUnreach = 0, tooClose = 0, waterLock = 0;
+    long unreachable = 0, itemsUnreach = 0, tooClose = 0;
     double sumPath = 0, sumSoft = 0, sumItems = 0, sumE[3] = {0, 0, 0};
     int maxPath = 0;
     for (long n = 0; n < opt.gen; n++) {
@@ -720,10 +687,6 @@ static void genCheck() {
         }
         int sx = game.floor.stairsX, sy = game.floor.stairsY;
         if (soft[sy][sx] >= (1 << 20)) { unreachable++; continue; }
-        if (!reachableDryBombing()) {
-          waterLock++;
-          if (waterLock <= 3) fprintf(stderr, "water softlock: seed %u depth %d\n", seed, depth);
-        }
         sumPath += steps[sy][sx];
         if (steps[sy][sx] > maxPath) maxPath = steps[sy][sx];
         sumSoft += soft[sy][sx];
@@ -735,12 +698,79 @@ static void genCheck() {
       }
     }
     double n = (double)opt.gen;
-    printf("%d,%ld,%ld,%ld,%.1f,%d,%.2f,%.2f,%.2f,%.2f,%ld,%ld\n", depth, opt.gen, unreachable, itemsUnreach,
-           sumPath / n, maxPath, sumSoft / n, sumItems / n, sumE[1] / n, sumE[2] / n, tooClose, waterLock);
+    printf("%d,%ld,%ld,%ld,%.1f,%d,%.2f,%.2f,%.2f,%.2f,%ld\n", depth, opt.gen, unreachable, itemsUnreach,
+           sumPath / n, maxPath, sumSoft / n, sumItems / n, sumE[1] / n, sumE[2] / n, tooClose);
   }
 }
 
 // ---------------------------------------------------------------- main
+
+// ---------------------------------------------------------------- escape check
+
+// How safe is a bomb with a given blast? For every floor tile of many
+// generated floors (no enemies, no other bombs), drop a bomb there and count
+// the fewest moves to a tile outside its blast. With fuse F the player has F
+// moves (the turn of the drop skips its tick), so the drop is survivable
+// with no enemy in the way only if moves <= F. Also counts the tiles the
+// blast covers (reach for hitting enemies).
+struct BlastCfg { const char* name; int range, spread, pierce; };
+
+static void escapeCheck() {
+  const BlastCfg cfgs[] = {
+      {"basic", 1, 0, 0},  {"wide1", 2, 0, 0},   {"wide2", 3, 0, 0},  {"wide3", 4, 0, 0},
+      {"spread1", 1, 1, 0}, {"spread2", 1, 2, 0}, {"wide1_spread1", 2, 1, 0},
+      {"pierce1", 1, 0, 1}, {"pierce2", 1, 0, 2}, {"wide1_pierce1", 2, 0, 1},
+      {"wide2_pierce1", 3, 0, 1}};
+  const int depths[] = {1, 4, 8};
+  const int MAXM = 10;
+  printf("config,depth,drops,cover_mean,m1,m2,m3,m4,m5,m6plus,never\n");
+  for (int depth : depths) {
+    for (const BlastCfg& c : cfgs) {
+      long hist[MAXM + 2] = {0};
+      long drops = 0, cover = 0;
+      for (long f = 0; f < opt.gen; f++) {
+        FloorInfo info;
+        generateFloor(floorSeed((uint16_t)(1 + f * 7919u % 65535), depth), depth, info);
+        for (int y = 1; y < MAP_H - 1; y++)
+          for (int x = 1; x < MAP_W - 1; x++) {
+            if (getTile(x, y) != T_FLOOR) continue;
+            SimBomb b{x, y, 1, c.range, c.spread, c.pierce, true};
+            std::vector<int> tiles;
+            blastTiles(b, tiles);
+            static uint8_t blast[MAP_H][MAP_W];
+            memset(blast, 0, sizeof(blast));
+            for (int idx : tiles) blast[idx / MAP_W][idx % MAP_W] = 1;
+            cover += tiles.size();
+            drops++;
+            // BFS from the drop tile; the bomb tile can't be re-entered.
+            static int d[MAP_H][MAP_W];
+            for (auto& row : d) for (int& v : row) v = -1;
+            std::vector<int> q{y * MAP_W + x};
+            d[y][x] = 0;
+            int m = -1;
+            for (size_t h = 0; h < q.size() && m < 0; h++) {
+              int cx = q[h] % MAP_W, cy = q[h] / MAP_W;
+              if (!blast[cy][cx]) { m = d[cy][cx]; break; }
+              if (d[cy][cx] >= MAXM) continue;
+              for (int dd = 0; dd < 4; dd++) {
+                int nx = cx + DX[dd], ny = cy + DY[dd];
+                if (!passable(nx, ny) || d[ny][nx] >= 0) continue;
+                d[ny][nx] = d[cy][cx] + 1;
+                q.push_back(ny * MAP_W + nx);
+              }
+            }
+            hist[m < 0 ? MAXM + 1 : m]++;
+          }
+      }
+      long six = 0;
+      for (int i = 6; i <= MAXM; i++) six += hist[i];
+      printf("%s,%d,%ld,%.2f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f\n", c.name, depth, drops,
+             (double)cover / drops, (double)hist[1] / drops, (double)hist[2] / drops,
+             (double)hist[3] / drops, (double)hist[4] / drops, (double)hist[5] / drops,
+             (double)six / drops, (double)hist[MAXM + 1] / drops);
+    }
+  }
+}
 
 static int parseUpgrade(const char* s) {
   for (int u = 0; u < U_COUNT; u++)
@@ -763,20 +793,27 @@ int main(int argc, char** argv) {
       std::string b = next();
       opt.bot = b == "wanderer" ? BOT_WANDERER : b == "runner" ? BOT_RUNNER : BOT_PLAYER;
     } else if (a == "--fog") opt.fog = true;
-    else if (a == "--start-upg") opt.startUpg = parseUpgrade(next());
+    else if (a == "--start-upg") {
+      std::string v = next();
+      size_t c = v.find(':');
+      if (c != std::string::npos) { opt.startUpgN = atoi(v.c_str() + c + 1); v.resize(c); }
+      opt.startUpg = parseUpgrade(v.c_str());
+    }
     else if (a == "--floor-cap") opt.floorCap = atoi(next());
     else if (a == "--max-depth") opt.maxDepth = atoi(next());
     else if (a == "--replay") opt.replay = strtoul(next(), 0, 0);
     else if (a == "--gen") opt.gen = atol(next());
+    else if (a == "--escape") { opt.gen = atol(next()); opt.escape = true; }
     else if (a == "--out") opt.out = next();
     else {
       fprintf(stderr, "usage: mc [--runs N] [--seed S] [--diff 0|1|2] [--bot wanderer|runner|player]\n"
                       "          [--fog] [--start-upg NAME] [--floor-cap N] [--max-depth N]\n"
-                      "          [--out PREFIX] | --replay SEED | --gen FLOORS\n");
+                      "          [--out PREFIX] | --replay SEED | --gen FLOORS | --escape FLOORS\n");
       return 2;
     }
   }
 
+  if (opt.escape) { escapeCheck(); return 0; }
   if (opt.gen) { genCheck(); return 0; }
   if (opt.replay >= 0) {
     RunStats r = playRun((uint16_t)opt.replay, true);

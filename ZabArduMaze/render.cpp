@@ -81,7 +81,6 @@ void drawGame() {
       switch (getTile(x, y)) {
         case T_HARD:  sprite(sx, sy, vis ? SPR_WALL : SPR_WALL_DIM); break;
         case T_SOFT:  sprite(sx, sy, vis ? SPR_SOFT : SPR_SOFT_DIM); break;
-        case T_WATER: sprite(sx, sy, vis ? SPR_WATER : SPR_WATER_DIM); break;
         default:
           if (vis) arduboy.drawPixel(sx + 3, sy + 4, WHITE);   // lit floor
           break;
@@ -140,7 +139,6 @@ void printModifier(uint8_t m) {
     case MOD_DARK:    arduboy.print(F("DARK")); break;
     case MOD_BRITTLE: arduboy.print(F("BRITTLE")); break;
     case MOD_CROWDED: arduboy.print(F("CROWDED")); break;
-    case MOD_FLOODED: arduboy.print(F("FLOODED")); break;
     case MOD_QUIET:   arduboy.print(F("QUIET")); break;
   }
 }

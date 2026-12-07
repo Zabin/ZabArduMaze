@@ -23,11 +23,11 @@ This document captures the design decisions. The first playable version is in `Z
   3. Carve 2-4 rooms (3x3 to 3x5).
   4. Convert some walls and corridor tiles to soft blocks. These are always bombable, so they never softlock you.
   5. BFS from the start: stairs go on the farthest cell. Upgrades go in dead ends. Enemies spawn beyond a safe radius (smaller at 2x).
-  6. Floor modifier (dark, brittle, crowded, flooded, quiet, none) from a few bits of the seed hash.
+  6. Floor modifier (dark, brittle, crowded, quiet, or none on half the floors) from a few bits of the seed hash. Flooded (water tiles where bombs fizzle) was removed: after its softlock fix it played like a plain floor, and it cost code and the last free tile type.
 - View: 8x8 tiles, 16x8 viewport, scrolling and clamped to the map.
 
 ## Bombs
-- Drop on your tile, step off. Fuse = 3 player turns.
+- Drop on your tile, step off. Fuse = 3 player turns. From the second Wide upgrade on, each Wide also adds a turn of fuse, so the bigger blast can still be outrun (`playerFuse()` in bombs.cpp).
 - **Cap on simultaneous bombs**, starting at 1. There is no finite supply. The cap is raised by an upgrade.
 - Blast: plus shape, range 1. Hard walls stop it. Soft blocks are destroyed and stop that arm. It damages the player, enemies, items and other bombs.
 - Chain reactions resolve through a small queue (depth limit ~8).
