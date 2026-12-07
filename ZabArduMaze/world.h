@@ -18,6 +18,7 @@ struct Bomb {
 
 // ---------------------------------------------------------------- enemies
 #define EF_HIT 0x01      // already hit by the current blast
+#define EF_TOUGH 0x02    // one extra HP (deep floors past the enemy cap); drawn inverted
 
 struct Enemy {
   uint8_t x, y, type, dir, hp, stun, timer, flags;
@@ -79,6 +80,7 @@ bool placeBomb(uint8_t x, uint8_t y, uint8_t fuse, uint8_t flags,
                uint8_t range, uint8_t spread, uint8_t pierce);
 uint8_t playerFuse();                 // fuse of a bomb the player drops now
 bool placePlayerBomb();
+void placeDrops();                    // put down heart drops from the last blast (enemies.cpp)
 void remoteDetonate(bool oldestOnly);
 void tickBombs();
 // Slides a bomb up to maxDist tiles. Returns the distance moved.

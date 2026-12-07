@@ -191,6 +191,7 @@ static void resolveExplosions() {
   memset(blastBits, 0, sizeof(scratch));
   for (uint8_t qi = 0; qi < queueLen; qi++) explode(queue[qi]);
   queueLen = 0;
+  placeDrops();
   fbBlast();
 }
 

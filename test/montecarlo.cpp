@@ -473,6 +473,7 @@ struct FloorStats {
   int hits[HIT_ENEMY_BOMB + 1];
   int itemsOffered, itemsPicked, kills, bombsPlaced;
   bool hunterSpawned;
+  int hunterAt;
   const char* outcome;
 };
 
@@ -493,17 +494,17 @@ static void writeHeaders() {
   for (int u = 1; u < U_COUNT; u++) fprintf(runsCsv, ",got_%s", UPG_NAMES[u]);
   fprintf(runsCsv, "\n");
   fprintf(floorsCsv, "seed,diff,bot,fog,start_upg,depth,modifier,outcome,turns,hp_start,hp_end,shield_end,"
-                     "items_offered,items_picked,kills,bombs_placed,hunter_spawned");
+                     "items_offered,items_picked,kills,bombs_placed,hunter_spawned,hunter_at");
   for (int h = 1; h <= HIT_ENEMY_BOMB; h++) fprintf(floorsCsv, ",hit_%s", HIT_NAMES[h]);
   fprintf(floorsCsv, "\n");
 }
 
 static void writeFloor(uint16_t seed, const FloorStats& f) {
   if (!floorsCsv) return;
-  fprintf(floorsCsv, "%u,%d,%s,%d,%s,%d,%s,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d", seed, opt.diff,
+  fprintf(floorsCsv, "%u,%d,%s,%d,%s,%d,%s,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d", seed, opt.diff,
           BOT_NAMES[opt.bot], opt.fog, UPG_NAMES[opt.startUpg], f.depth, MOD_NAMES[f.modifier],
           f.outcome, f.turns, f.hpStart, f.hpEnd, f.shieldEnd, f.itemsOffered, f.itemsPicked, f.kills,
-          f.bombsPlaced, f.hunterSpawned);
+          f.bombsPlaced, f.hunterSpawned, f.hunterAt);
   for (int h = 1; h <= HIT_ENEMY_BOMB; h++) fprintf(floorsCsv, ",%d", f.hits[h]);
   fprintf(floorsCsv, "\n");
 }
@@ -555,6 +556,9 @@ static RunStats playRun(uint16_t seed, bool trace) {
     memset(&f, 0, sizeof(f));
     f.depth = game.depth;
     f.modifier = game.floor.modifier;
+    f.hunterAt = game.hunterAt;
+    if (trace) printf("D%d start: stairs %d cells away, hunter at turn %d\n", game.depth,
+                      game.floor.stairsDist, game.hunterAt);
     f.hpStart = player.hp;
     f.itemsOffered = itemCount();
     waitStreak = 0;

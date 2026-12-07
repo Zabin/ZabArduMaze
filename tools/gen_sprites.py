@@ -174,6 +174,107 @@ SPRITES = {
 ########
 ########
 #.#.#.#.""",
+    # Second animation frames. Actors alternate about 4 times a second
+    # (render.cpp), each enemy out of step with its neighbours.
+    "SPR_PLAYER_2": """
+..###...
+.#####..
+.#.#.#..
+.#####..
+#.###.#.
+.#####..
+..###...
+.##..##.""",
+    "SPR_BOMB_2": """
+......#.
+....##..
+..###.#.
+.#####..
+##.####.
+#.#####.
+#######.
+.#####..""",
+    "SPR_BLAST_2": """
+.#..#..#
+#..##.#.
+..#####.
+.######.
+.######.
+.#####..
+.#.##..#
+#..#..#.""",
+    "SPR_PACER_2": """
+........
+........
+........
+..####..
+.######.
+##.##.##
+########
+########""",
+    "SPR_WANDERER_2": """
+........
+........
+.##..##.
+########
+##.##.##
+#..##..#
+...##...
+........""",
+    "SPR_STALKER_2": """
+..####..
+.#....#.
+#....#.#
+#...#..#
+#...#..#
+#....#.#
+.#....#.
+..####..""",
+    "SPR_ARMORED_2": """
+..####..
+.######.
+########
+#......#
+########
+.######.
+.##..##.
+##....##""",
+    "SPR_SPLITTER_2": """
+........
+.###.##.
+#####.##
+##.####.
+.####.##
+####.###
+.##.###.
+........""",
+    "SPR_KICKER_2": """
+........
+.##..##.
+#.#..#.#
+.######.
+########
+.######.
+.##..##.
+.#....#.""",
+    "SPR_BOMBER_2": """
+.#....#.
+##....##
+.######.
+.#.##.#.
+.######.
+..####..
+.######.
+#......#""",
+    "SPR_HUNTER_2": """
+..####..
+.######.
+##.##.##
+#..##..#
+########
+########
+########
+.#.#.#.#""",
     # Items, in Upgrade order starting at U_CAP.
     "SPR_I_CAP": """
 .#......
@@ -298,6 +399,8 @@ def main():
         "// Lookup tables indexed by type (index 0 unused), kept in flash. Read with pgm_read_ptr.",
         "const uint8_t* const ENEMY_SPRITES[] PROGMEM = { 0, SPR_PACER, SPR_WANDERER, SPR_STALKER,",
         "  SPR_ARMORED, SPR_SPLITTER, SPR_KICKER, SPR_BOMBER, SPR_HUNTER };",
+        "const uint8_t* const ENEMY_SPRITES_2[] PROGMEM = { 0, SPR_PACER_2, SPR_WANDERER_2,",
+        "  SPR_STALKER_2, SPR_ARMORED_2, SPR_SPLITTER_2, SPR_KICKER_2, SPR_BOMBER_2, SPR_HUNTER_2 };",
         "const uint8_t* const ITEM_SPRITES[] PROGMEM = { 0, SPR_I_CAP, SPR_I_WIDE, SPR_I_SPREAD,",
         "  SPR_I_PIERCE, SPR_I_CLUSTER, SPR_I_REMOTE, SPR_I_KICK, SPR_I_HEAL, SPR_I_SHIELD,",
         "  SPR_I_TORCH };",

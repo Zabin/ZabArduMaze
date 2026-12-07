@@ -23,7 +23,7 @@ This document captures the design decisions. The first playable version is in `Z
   3. Carve 2-4 rooms (3x3 to 3x5).
   4. Convert some walls and corridor tiles to soft blocks. These are always bombable, so they never softlock you.
   5. BFS from the start: stairs go on the farthest cell. Upgrades go in dead ends. Enemies spawn beyond a safe radius (smaller at 2x).
-  6. Floor modifier (dark, brittle, crowded, quiet, or none on half the floors) from a few bits of the seed hash. Flooded (water tiles where bombs fizzle) was removed: after its softlock fix it played like a plain floor, and it cost code and the last free tile type.
+  6. Floor modifier (dark, brittle, crowded, quiet, or none on half the floors) from a few bits of the seed hash, from depth 3 (depth 4 at 2X, so it doesn't land on the same floor as stalkers and the 6-enemy step). Flooded (water tiles where bombs fizzle) was removed: after its softlock fix it played like a plain floor, and it cost code and the last free tile type.
 - View: 8x8 tiles, 16x8 viewport, scrolling and clamped to the map.
 
 ## Bombs
@@ -60,7 +60,7 @@ This document captures the design decisions. The first playable version is in `Z
 | Splitter | 9 | Splits into 2 pacers on death |
 | Kicker | 11 | Kicks adjacent bombs away |
 | Bomber | 13 | Drops its own bombs and flees them |
-| Hunter | timer | Spawns at the entrance (or the stairs if the player is on the entrance) after N turns, slow, relentless |
+| Hunter | timer | Spawns at the entrance (or the stairs if the player is on the entrance) after N turns, slow, relentless. N = 120 + 3 per stairs-path cell at 1X, 50 + 2.5 per cell at 2X; base halved on Quiet |
 
 - Difficulty multiplier d: d=0 means no enemies. Otherwise first-depth thresholds are divided by d, and enemy count (~base + depth*k*d, capped at 12) and speed scale with d.
 - Scent trail: a decaying value per tile near the player (reusing the scratch buffer), so stalkers don't need pathfinding.
@@ -92,3 +92,25 @@ Map 240 B + visited 120 B + scent/scratch 240 B + enemies 48 B + bombs ~32 B + p
 - **Hunter:** drifts through walls toward the player (a wraith), every 3rd turn at 1x and every 2nd at 2x, with 3 HP. It flickers so it reads as unlike other enemies. Warned 30 turns ahead (purple LED pulse, low tone, blinking `!` on the HUD); its arrival has a purple LED, a falling three-note moan, a shake and a "SOMETHING STIRS" banner.
 - **Shield:** each shield pickup adds one charge (up to 3), rather than a level.
 - **Pacers:** turn at walls and only reverse at dead ends, so they follow winding corridors instead of jittering back and forth.
+
+## Round 2 changes (from the playtest recommendations)
+- **Sealed pockets:** after decoration, generation checks each soft block
+  next to the entrance area. For each tile you could bomb it from, it
+  searches (BFS in an 11×11 window, fuse-turn depth) for a tile outside the
+  blast, for Wide 1 to 3 with Spread. Other soft blocks count as broken,
+  except in the area reachable from the start without bombing, where only
+  open floor counts. A block with no escape becomes floor. Up to 3 passes.
+  Reuses `scratch` and `seenBits`; no new RAM.
+- **Hunter timer** scales with `FloorInfo::stairsDist` (the BFS distance to
+  the stairs, soft counted as open).
+- **Heart drops:** a killed enemy queues a drop (hunter always, others 1 in
+  2, map PRNG so seeds replay); drops become Heal items after the blast
+  resolves, if the tile has no item. Up to 4 per blast.
+- **Tough enemies:** spawns past the enemy cap (`MAX_SPAWN`) get +1 HP and
+  `EF_TOUGH` with chance min(50%, 5% per enemy over the cap). Drawn
+  inverted; the first hit clears the flag.
+- **Animation:** every actor has a second frame (`*_2` in
+  `tools/gen_sprites.py`), swapped every 16 frames with a per-tile offset;
+  blasts flicker every 4. About 220 B flash.
+- **Pause map:** while paused, DOWN toggles a 62×62 map (2 px a tile) of seen
+  tiles, the stairs once seen and the blinking player. 494 B flash, 1 B RAM.

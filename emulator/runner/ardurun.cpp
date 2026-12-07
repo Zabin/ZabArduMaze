@@ -20,6 +20,7 @@
 //   expect-silent            no tone since the last mark
 //   print-sound              print speaker state and tone activity since mark
 //   expect-eeprom ADDR VAL   EEPROM byte (numbers may be 0x hex)
+//   poke-eeprom ADDR VAL     write an EEPROM byte (follow with reset to reload)
 //   expect-screen-hash HASH  64-bit FNV-1a of display RAM, in hex
 //   print-screen-hash        print it (to record a reference)
 //   remember                 save the current screen hash
@@ -254,6 +255,11 @@ static int runScript(Runner& r, std::istream& in) {
       char buf[96];
       snprintf(buf, sizeof(buf), "stack free >= %d bytes (lowest SP 0x%X, %d free)", n, r.minSp, freeBytes);
       r.check(freeBytes >= n, lineNo, buf);
+    } else if (cmd == "poke-eeprom") {
+      std::string a, v;
+      ss >> a >> v;
+      unsigned addr = strtoul(a.c_str(), 0, 0);
+      if (addr < 1024) r.ab->core_state.cpu.eeprom[addr] = (uint8_t)strtoul(v.c_str(), 0, 0);
     } else if (cmd == "reset") {
       // Ardens' reset() wipes EEPROM like loading a fresh program; a power
       // cycle on hardware keeps it, so save and restore it around the reset.

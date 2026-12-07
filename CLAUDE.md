@@ -7,8 +7,8 @@ Arduboy2 library and runs on an original (non-FX) Arduboy. User-facing docs:
 `docs/PLAYTEST.md`.
 
 ## Hard limits (check after every game change)
-- Flash 28 672 B usable (the bootloader is at 0x7000). Now about 20.0 KB.
-- RAM 2 560 B. Data + bss about 2 147 B, with about 300 B of stack headroom.
+- Flash 28 672 B usable (the bootloader is at 0x7000). Now about 22.3 KB.
+- RAM 2 560 B. Data + bss about 2 161 B, with about 270 B of stack headroom.
   **RAM is the tight budget.** No heap, no recursion (bomb chains use a
   queue), all memory static.
 - `tools/build_hex.sh ZabArduMaze` builds `build/ZabArduMaze/ZabArduMaze.hex`
@@ -25,7 +25,9 @@ Arduboy2 library and runs on an original (non-FX) Arduboy. User-facing docs:
   Arduboy2). Screenshots go to `test/shots/`.
 - `make -C emulator test`: the real .hex in Ardens (headless runner
   `emulator/runner/ardurun.cpp`, scripts in `emulator/tests/`). The 5
-  scripts must PASS.
+  scripts must PASS. The emulator's first seed changes with every build;
+  `hunter.txt` pins seed 6A37 via `poke-eeprom` and is timed to its
+  floor-1 hunter timer (retiming steps in the script's header).
 - `make -C emulator web-test`: the browser player as one HTML file in
   `build/web/`, checked in headless Chromium.
 - **Monte Carlo:**
@@ -43,14 +45,17 @@ Arduboy2 library and runs on an original (non-FX) Arduboy. User-facing docs:
 
 ## Code map
 - `maze.*`: 31×31 map of 2-bit tiles (`T_FLOOR`/`T_HARD`/`T_SOFT`; value 3
-  is free since water was removed), PRNG, generation, modifiers (Dark,
-  Brittle, Crowded, Quiet from depth 3, on about half the floors).
-- `world.*`: game state, turns, items, the hunter timer and warning, and
+  is free since water was removed), PRNG, generation, sealed-pocket
+  check (`openSealedPockets`), modifiers (Dark, Brittle, Crowded, Quiet
+  from depth 3, depth 4 at 2X, on about half the floors).
+- `world.*`: game state, turns, items, the hunter timer (scales with
+  `floor.stairsDist`) and warning, and
   damage attribution (`damagePlayer(source)`).
 - `bombs.cpp`: bombs, chains, kicks. `playerFuse()`: base 3, +1 for each
   Wide after the first (`WIDE_FUSE_FREE` in `config.h`); the reason is in
   `docs/PLAYTEST.md`.
-- `enemies.cpp`, `render.*`, `feedback.*` (LED, sound, shake, banner),
+- `enemies.cpp` (heart drops, tough enemies past the cap), `render.*`
+  (two-frame animation, pause map), `feedback.*` (LED, sound, shake, banner),
   `save.*` (9 bytes of EEPROM at `EEPROM_STORAGE_SPACE_START + 0x1A0`).
 - `sprites.h` is generated: edit the ASCII art in `tools/gen_sprites.py`
   (style rules are at its top), then run `python3 tools/gen_sprites.py`.

@@ -33,6 +33,7 @@ def load(prefix):
         for k in ("depth", "turns", "hp_start", "hp_end", "hunter_spawned", "items_offered",
                   "items_picked", "kills", "bombs_placed"):
             f[k] = int(f[k])
+        f["hunter_at"] = int(f.get("hunter_at") or 0)
     return runs, floors
 
 
@@ -86,7 +87,10 @@ def hunter_stats(runs, floors, diff):
     spawned = sum(f["hunter_spawned"] for f in floors)
     deaths = sum(1 for r in runs if r["outcome"] == "dead")
     by_hunter = sum(1 for r in runs if r["outcome"] == "dead" and r["died_by"] == "hunter")
-    timer = {1: 240, 2: 120}.get(diff)
+    # The timer depends on the floor (base + time per cell to the stairs):
+    # report its median, and count floors that ran past their own timer.
+    timers = [f["hunter_at"] for f in floors if f["hunter_at"]]
+    timer = statistics.median(timers) if timers else None
     turns = [f["turns"] for f in played]
     return {
         "floors": len(floors),
@@ -95,7 +99,7 @@ def hunter_stats(runs, floors, diff):
         "turns_median": statistics.median(turns) if turns else 0,
         "turns_p90": pct(turns, 90),
         "timer": timer,
-        "over_timer": sum(1 for t in turns if timer and t >= timer) / max(1, len(turns)),
+        "over_timer": sum(1 for f in played if f["hunter_at"] and f["turns"] >= f["hunter_at"]) / max(1, len(played)),
     }
 
 
@@ -245,7 +249,7 @@ def write_md(rep):
             L.append(f"| {bd} | {tot} | " + " | ".join(f"{c.get(x, 0) / tot:.0%}" for x in CAUSES) + " |")
         L.append("")
     L += ["## C. Hunter pressure", "",
-          "| Bot | Mode | Floors | Hunter appeared | Share of deaths | Turns/floor median | p90 | Timer | Floors at timer |",
+          "| Bot | Mode | Floors | Hunter appeared | Share of deaths | Turns/floor median | p90 | Timer (median) | Floors at timer |",
           "|---|---|---|---|---|---|---|---|---|"]
     for k, h in rep["C"].items():
         bot, diff = k.rsplit("_", 1)

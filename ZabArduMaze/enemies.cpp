@@ -6,8 +6,12 @@ Enemy enemies[MAX_ENEMIES];
 // First depth each type appears at 1x. At 2x the depth is halved.
 static const uint8_t FIRST_DEPTH[E_COUNT] = { 0, 1, 3, 5, 7, 9, 11, 13, 0 };
 static const uint8_t START_HP[E_COUNT]    = { 0, 1, 1, 1, 2, 1, 1, 1, 3 };
+static uint8_t dropCount;   // heart drops waiting to be placed (below)
 
-void enemiesClear() { memset(enemies, 0, sizeof(enemies)); }
+void enemiesClear() {
+  memset(enemies, 0, sizeof(enemies));
+  dropCount = 0;
+}
 
 void clearEnemyHits() {
   for (uint8_t i = 0; i < MAX_ENEMIES; i++) enemies[i].flags &= ~EF_HIT;
@@ -34,6 +38,36 @@ uint8_t spawnEnemy(uint8_t type, uint8_t x, uint8_t y) {
   return NONE;
 }
 
+// ---------------------------------------------------------------- heart drops
+
+// A killed enemy drops a heart half the time (the hunter always). Drops are
+// placed once the whole explosion has resolved, so the blast that made them
+// can't also destroy them.
+#define MAX_DROPS 4
+static uint8_t dropX[MAX_DROPS], dropY[MAX_DROPS];
+
+static void queueDrop(uint8_t type, uint8_t x, uint8_t y) {
+  if (dropCount >= MAX_DROPS) return;
+  if (type != E_HUNTER && rngRange(2)) return;
+  dropX[dropCount] = x;
+  dropY[dropCount] = y;
+  dropCount++;
+}
+
+void placeDrops() {
+  for (uint8_t d = 0; d < dropCount; d++) {
+    if (itemAt(dropX[d], dropY[d]) != NONE) continue;
+    for (uint8_t i = 0; i < MAX_ITEMS; i++) {
+      if (items[i].type) continue;
+      items[i].x = dropX[d];
+      items[i].y = dropY[d];
+      items[i].type = U_HEAL;
+      break;
+    }
+  }
+  dropCount = 0;
+}
+
 // ---------------------------------------------------------------- damage
 
 void hitEnemy(uint8_t i, uint8_t pierce) {
@@ -44,12 +78,14 @@ void hitEnemy(uint8_t i, uint8_t pierce) {
   else if (e.hp) e.hp--;
 
   if (e.hp) {
+    e.flags &= ~EF_TOUGH;   // the extra HP is gone: drawn normally again
     e.stun = 2;   // survived: stunned for two turns
     return;
   }
 
   uint8_t type = e.type, x = e.x, y = e.y;
   e.type = E_NONE;
+  queueDrop(type, x, y);
   if (type == E_SPLITTER) {
     // Two pacers: one in place, one on a free neighbouring tile. They are
     // marked as hit so the blast that made them does not also kill them.
@@ -217,6 +253,13 @@ void spawnFloorEnemies() {
   if (game.floor.modifier == MOD_QUIET) count /= 2;
   if (count > MAX_SPAWN) count = MAX_SPAWN;
 
+  // Past the cap the count stops growing, so enemies get tougher instead:
+  // 5% more of them have an extra HP for every enemy over the cap the
+  // depth would give (at most half). 1X from depth 18, 2X from depth 8.
+  uint8_t raw = (2 + game.depth / 2) * game.difficulty;
+  uint8_t toughPct = raw > MAX_SPAWN ? (raw - MAX_SPAWN) * 5 : 0;
+  if (toughPct > 50) toughPct = 50;
+
   uint8_t pool[E_COUNT], poolLen = 0;
   for (uint8_t t = E_PACER; t < E_HUNTER; t++)
     if (unlocked(t)) pool[poolLen++] = t;
@@ -232,7 +275,11 @@ void spawnFloorEnemies() {
       // Crowded floors are mostly pacers.
       uint8_t type = (game.floor.modifier == MOD_CROWDED && rngRange(2))
                          ? (uint8_t)E_PACER : pool[rngRange(poolLen)];
-      spawnEnemy(type, x, y);
+      uint8_t i = spawnEnemy(type, x, y);
+      if (i != NONE && toughPct && rngRange(100) < toughPct) {
+        enemies[i].hp++;
+        enemies[i].flags |= EF_TOUGH;
+      }
       break;
     }
   }

@@ -134,7 +134,10 @@ void worldNewRun(uint16_t seed, uint8_t difficulty) {
 }
 
 void worldNewFloor() {
-  generateFloor(floorSeed(game.runSeed, game.depth), game.depth, game.floor);
+  // At 2X modifiers start a floor later, so they don't land on the same
+  // floor as stalkers (depth 3).
+  generateFloor(floorSeed(game.runSeed, game.depth), game.depth, game.floor,
+                game.difficulty >= 2 ? 4 : 3);
 
   bombsClear();
   enemiesClear();
@@ -156,11 +159,16 @@ void worldNewFloor() {
 
   spawnFloorEnemies();
 
-  // The hunter shows up if you dawdle. Never in free play.
+  // The hunter shows up if you dawdle. Never in free play. The timer is a
+  // base plus time per cell of the way to the stairs (about 2 tiles), so a
+  // long floor gives more time: 1X 120 + 3/cell, 2X 50 + 2.5/cell, and Quiet
+  // floors halve the base. A median floor (43 cells) gives 249 and 157 turns.
   game.hunterAt = 0;
   if (game.difficulty) {
-    uint16_t base = (game.floor.modifier == MOD_QUIET) ? 120 : 240;
-    game.hunterAt = base / game.difficulty;
+    uint16_t base = game.difficulty >= 2 ? 50 : 120;
+    if (game.floor.modifier == MOD_QUIET) base /= 2;
+    uint16_t perCell2 = game.difficulty >= 2 ? 5 : 6;   // turns per 2 cells
+    game.hunterAt = base + (uint16_t)game.floor.stairsDist * perCell2 / 2;
   }
 
   updateVisibility();

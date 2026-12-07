@@ -30,6 +30,7 @@ struct FloorInfo {
   uint8_t startX, startY;
   uint8_t stairsX, stairsY;
   uint8_t modifier;
+  uint8_t stairsDist;   // cells from the start to the stairs (soft blocks count as open)
 };
 
 // Seed for a given floor of a run. Same run seed + depth = same floor.
@@ -37,7 +38,8 @@ uint16_t floorSeed(uint16_t runSeed, uint8_t depth);
 
 // Builds the tiles for one floor. Leaves the PRNG seeded so the caller can
 // keep drawing deterministic numbers (items, enemies) for the same floor.
-void generateFloor(uint16_t seed, uint8_t depth, FloorInfo& info);
+// Modifiers start at firstModDepth.
+void generateFloor(uint16_t seed, uint8_t depth, FloorInfo& info, uint8_t firstModDepth = 3);
 
 // Number of open (non-hard, non-soft) orthogonal neighbours of a tile.
 uint8_t openNeighbours(uint8_t x, uint8_t y);

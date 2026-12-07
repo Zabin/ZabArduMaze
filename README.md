@@ -11,7 +11,7 @@ seed, so the same seed always gives the same floors.
 | D-pad | Move one tile (hold to repeat). Walking into a bomb kicks it if you have Kick |
 | A | Drop a bomb |
 | B (tap) | Wait a turn, or detonate with Remote |
-| B (hold) | Pause: seed, floor and upgrades. Press A while holding B to quit the run |
+| B (hold) | Pause: seed, floor and upgrades. While holding B, DOWN switches to the floor map (what you have seen, the stairs once found) and A quits the run |
 
 Enemies, fuses and timers only move when you act. The RGB LED blinks and the
 speaker ticks while a bomb is burning, faster as it gets close.
@@ -27,11 +27,22 @@ you can still outrun it), Spread (diagonals), Pierce (through blocks; level 2 al
 through one wall), Cluster (extra small bombs), Remote (level 2: one bomb at a
 time), Kick (level 2: slides further and over enemies), Heal, Shield, Torch.
 
-**Floor modifiers** from depth 3, on about half the floors: Dark, Brittle,
-Crowded, Quiet (few enemies, the hunter comes sooner).
+**Floor modifiers** from depth 3 (depth 4 at 2X), on about half the floors:
+Dark, Brittle, Crowded, Quiet (few enemies, the hunter comes sooner).
 
-**The hunter:** stay too long on a floor (240 turns at 1X, 120 at 2X, half that
-on Quiet floors; never in FREE) and a flickering wraith comes for you through
+**Hearts:** a killed enemy drops a heart half the time (the hunter always
+does), so fighting can pay for the damage it costs. **Tough enemies:** deep
+floors stop adding enemies at the cap; past it, a growing share of them
+(up to half) have one extra hit point and are drawn inverted. The first hit
+turns them back to normal.
+
+Every floor's entrance area is checked at generation: a soft block you would
+have to bomb with no room to escape the blast is opened up.
+
+**The hunter:** stay too long on a floor and it comes. The timer grows with the
+distance to the stairs: 120 turns plus 3 per cell at 1X (about 250 on a
+typical floor), 50 plus 2.5 per cell at 2X (about 160); the base is halved on
+Quiet floors, and there is none in FREE. It is a flickering wraith that comes for you through
 the walls. It has 3 HP and moves every 3rd turn (every 2nd at 2X). 30 turns
 before it arrives, the LED pulses purple, a low tone sounds and a `!` blinks
 at the right of the HUD. When it arrives, the LED glows purple, a falling
@@ -217,9 +228,9 @@ and checks it in headless Chromium. Open the file to play; drop any other
 Arduboy `.hex` on the screen to run it instead.
 
 ### Measured on the AVR build
-- Flash 21 062 B of 28 672 B (the last 4 KB is the bootloader); the image ends
-  at 0x5246.
-- RAM 2 145 B of 2 560 B for data and bss. Lowest stack seen: 302 B above the
+- Flash 22 280 B of 28 672 B (the last 4 KB is the bootloader); the image ends
+  at 0x5708.
+- RAM 2 161 B of 2 560 B for data and bss. Lowest stack seen: 272 B above the
   data. All memory is static: no heap, no recursion (bomb chains use a queue),
   so deeper floors don't use more stack.
 - The Arduboy2 boot logo takes about 3 s, during which buttons are ignored.
@@ -235,8 +246,16 @@ Things that were cut or not verified:
   stairs), so deeper floors are covered only by the desktop tests
   (`make -C test`).
 - Sound tests only check that a tone played, not its pitch.
-- Under emulation the first seed is always `6A37`, because the ADC noise used
-  for seeding is deterministic there. Real hardware varies.
+- Under emulation the first seed is fixed for a given build (the ADC noise
+  and button timing used for seeding are deterministic there) but changes
+  whenever the code does. The hunter script therefore loads seed `6A37`
+  through the save's "last seed" (`poke-eeprom`). Real hardware varies.
+- The entrance check for sealed pockets is an approximation: it searches for
+  an escape from each soft block's blast with the starting fuse and range
+  (Wide 1 to 3), not every upgrade combination.
+- The floor map redraws every seen tile each frame while it is open (up to
+  961 small rectangles); fine at 60 fps in the emulator, not timed on
+  hardware.
 - In the published browser page, F2 (screenshot) does nothing, because
   downloads are blocked there. It works when the HTML file is opened locally.
 - The web build uses emsdk 7.0.3 and ignores a binaryen version warning.

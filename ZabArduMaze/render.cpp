@@ -20,6 +20,12 @@ static void entity(int8_t x, int8_t y, const uint8_t* bmp) {
   sprite(x, y, bmp);
 }
 
+// Two-frame actors: frame 2 every other 16 frames (about 4 Hz at 60 fps),
+// offset by position so a group of enemies doesn't move in lockstep.
+static bool altFrame(uint8_t x, uint8_t y) {
+  return ((arduboy.frameCount >> 4) + x + y) & 1;
+}
+
 void printHex4(uint16_t v) {
   for (int8_t s = 12; s >= 0; s -= 4) {
     uint8_t n = (v >> s) & 0xF;
@@ -92,25 +98,34 @@ void drawGame() {
       if (it != NONE) entity(sx, sy, (const uint8_t*)pgm_read_ptr(&ITEM_SPRITES[items[it].type]));
 
       uint8_t b = bombAt(x, y);
+      bool alt = altFrame(x, y);
       if (b != NONE && !(bombs[b].fuse <= 1 && blink))
-        entity(sx, sy, (bombs[b].flags & BF_SMALL) ? SPR_BOMB_SMALL : SPR_BOMB);
+        entity(sx, sy, (bombs[b].flags & BF_SMALL) ? SPR_BOMB_SMALL : alt ? SPR_BOMB_2 : SPR_BOMB);
 
       uint8_t e = enemyAt(x, y);
       if (e != NONE && !(enemies[e].stun && blink)) {
-        const uint8_t* bmp = (const uint8_t*)pgm_read_ptr(&ENEMY_SPRITES[enemies[e].type]);
+        const uint8_t* bmp = (const uint8_t*)pgm_read_ptr(
+            alt ? &ENEMY_SPRITES_2[enemies[e].type] : &ENEMY_SPRITES[enemies[e].type]);
         // The hunter is a ghost: it flickers out one frame in four. (No
         // backing was tried, but over a wall it became an unreadable blob.)
-        if (enemies[e].type != E_HUNTER || (arduboy.frameCount & 3)) entity(sx, sy, bmp);
+        if (enemies[e].flags & EF_TOUGH) {
+          // Tough enemies (one extra HP) are drawn inverted.
+          arduboy.fillRect(sx, sy, 8, 8, WHITE);
+          arduboy.drawBitmap(sx, sy, bmp, 8, 8, BLACK);
+        } else if (enemies[e].type != E_HUNTER || (arduboy.frameCount & 3)) {
+          entity(sx, sy, bmp);
+        }
       }
 
-      if (showBlast && blastAt(x, y)) entity(sx, sy, SPR_BLAST);
+      if (showBlast && blastAt(x, y)) entity(sx, sy, (arduboy.frameCount & 4) ? SPR_BLAST_2 : SPR_BLAST);
     }
   }
 
   // Standing on a bomb: alternate between the bomb and the player.
   bool onBomb = bombAt(player.x, player.y) != NONE;
   if (!(player.iframes && blink) && !(onBomb && (arduboy.frameCount & 16)))
-    entity((player.x - camX) * 8 + ox, (player.y - camY) * 8 + oy, SPR_PLAYER);
+    entity((player.x - camX) * 8 + ox, (player.y - camY) * 8 + oy,
+           altFrame(0, 0) ? SPR_PLAYER_2 : SPR_PLAYER);
 
   drawHud();
 
@@ -149,7 +164,36 @@ void printMode(uint8_t difficulty) {
 }
 
 // Pause screen: seed, floor and the upgrade loadout.
-void drawPause() {
+// Floor map, 2 px per tile (62x62), from what the player has seen: walls
+// solid, crates a dot, floor dark. The player blinks; the stairs are a
+// hollow 4x4 box once seen. Reads the map directly, so no extra RAM.
+static void drawMap() {
+  const uint8_t X0 = 66, Y0 = 1;
+  for (uint8_t y = 0; y < MAP_H; y++) {
+    for (uint8_t x = 0; x < MAP_W; x++) {
+      if (!getSeen(x, y)) continue;
+      uint8_t t = getTile(x, y), px = X0 + x * 2, py = Y0 + y * 2;
+      if (t == T_HARD) arduboy.fillRect(px, py, 2, 2, WHITE);
+      else if (t == T_SOFT) arduboy.drawPixel(px, py, WHITE);
+    }
+  }
+  if (getSeen(game.floor.stairsX, game.floor.stairsY))
+    arduboy.drawRect(X0 + game.floor.stairsX * 2 - 1, Y0 + game.floor.stairsY * 2 - 1, 4, 4, WHITE);
+  if (arduboy.frameCount & 8) arduboy.fillRect(X0 + player.x * 2, Y0 + player.y * 2, 2, 2, WHITE);
+}
+
+void drawPause(bool map) {
+  if (map) {
+    drawMap();
+    arduboy.setCursor(0, 0);
+    arduboy.print('D');
+    arduboy.print(game.depth);
+    arduboy.setCursor(0, 47);
+    arduboy.print(F("\x19INFO"));
+    arduboy.setCursor(0, 56);
+    arduboy.print(F("B:BACK"));
+    return;
+  }
   arduboy.setCursor(0, 0);
   arduboy.print(F("SEED "));
   printHex4(game.runSeed);
@@ -177,5 +221,5 @@ void drawPause() {
     arduboy.print(F("NO UPGRADES YET"));
   }
   arduboy.setCursor(0, 56);
-  arduboy.print(F("B:BACK  A+B:QUIT"));
+  arduboy.print(F("B:BACK A+B:QUIT \x19MAP"));   // \x19: down arrow
 }

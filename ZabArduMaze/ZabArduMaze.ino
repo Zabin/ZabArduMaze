@@ -185,8 +185,11 @@ static void updatePlay() {
   if (state == ST_PLAY || state == ST_PAUSE) drawGame();
 }
 
+static bool pauseMap;
+
 static void updatePause() {
-  drawPause();
+  if (arduboy.justPressed(DOWN_BUTTON)) pauseMap = !pauseMap;
+  drawPause(pauseMap);
   if (arduboy.pressed(A_BUTTON) && arduboy.pressed(B_BUTTON)) {
     fbReset();
     state = ST_TITLE;

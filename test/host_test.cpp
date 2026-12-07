@@ -171,6 +171,37 @@ static void testBombs() {
   CHECK(enemies[p].type == E_NONE, "pacer killed");
   CHECK(enemies[a].type == E_ARMORED && enemies[a].hp == 1, "armored survives first blast");
 
+  // Killed enemies drop hearts half the time, after the blast (so the
+  // blast that killed them doesn't destroy the heart).
+  {
+    int drops = 0;
+    for (int k = 0; k < 40; k++) {
+      openArena();
+      uint8_t v = spawnEnemy(E_PACER, 20, 19);
+      enemies[v].stun = 9;
+      placeBomb(20, 20, 1, BF_ENEMY, 1, 0, 0);
+      worldPlayerAction(A_B);
+      worldPlayerAction(A_B);
+      CHECK(enemies[v].type == E_NONE, "pacer killed for drop");
+      uint8_t it = itemAt(20, 19);
+      if (it != NONE) { drops++; CHECK(items[it].type == U_HEAL, "drop is a heart"); }
+    }
+    CHECK(drops > 8 && drops < 32, "about half of kills drop a heart (%d of 40)", drops);
+  }
+
+  // Tough enemies take one more hit, then look normal.
+  openArena();
+  {
+    uint8_t v = spawnEnemy(E_PACER, 20, 19);
+    enemies[v].hp++;
+    enemies[v].flags |= EF_TOUGH;
+    enemies[v].stun = 9;
+    placeBomb(20, 20, 1, BF_ENEMY, 1, 0, 0);
+    worldPlayerAction(A_B);
+    worldPlayerAction(A_B);
+    CHECK(enemies[v].type == E_PACER && !(enemies[v].flags & EF_TOUGH), "tough pacer survives one blast");
+  }
+
   // Pierce passes through soft blocks.
   openArena();
   player.upg[U_PIERCE] = 1;
@@ -306,8 +337,16 @@ static void testHunterWarning() {
         if (worldPlayerAction(d) == TURN_DONE) break;
     fbHunterSoons = fbHunters = 0;
     uint16_t at = game.hunterAt;
+    if (diff) {
+      // Base plus time per cell to the stairs; Quiet halves the base.
+      uint16_t base = diff >= 2 ? 50 : 120;
+      if (game.floor.modifier == MOD_QUIET) base /= 2;
+      CHECK(at == base + game.floor.stairsDist * (diff >= 2 ? 5 : 6) / 2,
+            "diff %d: hunter timer %u for %d cells", diff, at, game.floor.stairsDist);
+      CHECK(game.floor.stairsDist >= 5, "stairs distance %d", game.floor.stairsDist);
+    }
     bool warnedEarly = false;
-    for (uint16_t t = 0; t < 300 && !game.hunterSpawned; t++) {
+    for (uint16_t t = 0; t < 1000 && !game.hunterSpawned; t++) {
       worldPlayerAction(A_B);
       if (fbHunterSoons && !fbHunters && hunterWarning()) warnedEarly = true;
     }
