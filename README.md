@@ -82,7 +82,13 @@ common and show no serial port at all.
 3. *Tools > Board > Boards Manager*: install **Arduboy**.
 4. *Sketch > Include Library > Manage Libraries*: install **Arduboy2**
    (by MLXXXp).
-5. Open `ZabArduMaze/ZabArduMaze.ino`, choose *Tools > Board > Arduboy*,
+5. Get the whole sketch folder, not just the `.ino`: the IDE compiles every
+   file next to it, and with the `.ino` alone it stops with
+   `world.h: No such file or directory`. Until the code is merged into
+   `main`, download the branch as a zip:
+   https://github.com/Zabin/ZabArduMaze/archive/refs/heads/claude/bomb-maze.zip
+   and extract it. The IDE should show a tab for each of the 15 files.
+6. Open `ZabArduMaze/ZabArduMaze.ino`, choose *Tools > Board > Arduboy*,
    choose the Arduboy's port, and press Upload. With the homemade package,
    pick *Arduboy* as the board and leave the flash-chip option at none.
 
