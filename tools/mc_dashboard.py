@@ -4,6 +4,7 @@
 
 Usage: mc_dashboard.py build/mc   -> build/mc/dash/*.json
 """
+import csv
 import json
 import os
 import sys
@@ -95,6 +96,28 @@ def main():
     write("generation", gen, "build/mc/gen.csv from test/mc --gen 100000")
 
     write("worst", rep["G"], src + ", section G")
+
+    # Fuse rule experiment, if it was run: test/mc_fuse_N --start-upg wide:W
+    # --out build/fuse/fN_wW (see docs/PLAYTEST.md).
+    fuse_dir = os.path.join(os.path.dirname(OUT.rstrip("/")) or ".", "fuse")
+    rules = {"9": "old: fuse always 3", "1": "new: +1 per Wide after the first",
+             "0": "alternative: +1 per Wide"}
+    fuse = []
+    for r, label in rules.items():
+        for w in (1, 2, 3):
+            base = os.path.join(fuse_dir, f"f{r}_w{w}")
+            if not os.path.exists(base + ".floors.csv"):
+                continue
+            fl = list(csv.DictReader(open(base + ".floors.csv")))
+            rn = sorted(int(x["depth"]) for x in csv.DictReader(open(base + ".runs.csv")))
+            n = len(fl)
+            fuse.append({"rule": label, "wide": w, "runs": len(rn), "median_depth": rn[len(rn) // 2],
+                         "kills": round(sum(int(x["kills"]) for x in fl) / n, 3),
+                         "own_hits": round(sum(int(x["hit_own_bomb"]) for x in fl) / n, 3),
+                         "death_rate": round(sum(x["outcome"] == "dead" for x in fl) / n, 4),
+                         "stuck_rate": round(sum(x["outcome"] == "stuck" for x in fl) / n, 4)})
+    if fuse:
+        write("fuse", fuse, "build/fuse/*.csv from test/mc_fuse_N (player bot, 1x, start with N Wide, 2000 runs)")
     write("targets", [{"target": t["name"], "result": str(t["value"]), "status": "pass" if t["ok"] else "miss"}
                       for t in rep["targets"]], src + ", targets")
     print("wrote", sorted(os.listdir(DASH)))
