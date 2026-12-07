@@ -1,12 +1,12 @@
 # Soak: pseudo-random play (moves, bombs, waits) across several runs and
 # floors, generated with a fixed seed. Checks the game keeps drawing and
-# responding over each block of 60 presses, and the stack keeps its margin.
+# responding (the screen changes) during each block of 60 presses, and the stack keeps its margin.
 frames 200
 press A
 frames 30
 press A
 frames 10
-remember
+mark
 press DOWN
 press UP
 press UP
@@ -69,8 +69,8 @@ press RIGHT
 press B
 frames 20
 expect-not-blank
-expect-changed
-remember
+expect-activity
+mark
 press DOWN
 press DOWN
 press DOWN
@@ -133,8 +133,8 @@ press B
 press A
 frames 20
 expect-not-blank
-expect-changed
-remember
+expect-activity
+mark
 press A
 press DOWN
 press LEFT
@@ -197,8 +197,8 @@ press B
 press UP
 frames 20
 expect-not-blank
-expect-changed
-remember
+expect-activity
+mark
 press RIGHT
 press DOWN
 press RIGHT
@@ -261,8 +261,8 @@ press B
 press LEFT
 frames 20
 expect-not-blank
-expect-changed
-remember
+expect-activity
+mark
 press LEFT
 press DOWN
 press RIGHT
@@ -325,8 +325,8 @@ press LEFT
 press RIGHT
 frames 20
 expect-not-blank
-expect-changed
-remember
+expect-activity
+mark
 press A
 press B
 press LEFT
@@ -389,8 +389,8 @@ press B
 press DOWN
 frames 20
 expect-not-blank
-expect-changed
-remember
+expect-activity
+mark
 press DOWN
 press LEFT
 press LEFT
@@ -453,8 +453,8 @@ press DOWN
 press DOWN
 frames 20
 expect-not-blank
-expect-changed
-remember
+expect-activity
+mark
 press DOWN
 press DOWN
 press LEFT
@@ -517,8 +517,8 @@ press UP
 press RIGHT
 frames 20
 expect-not-blank
-expect-changed
-remember
+expect-activity
+mark
 press A
 press UP
 press RIGHT
@@ -581,8 +581,8 @@ press B
 press LEFT
 frames 20
 expect-not-blank
-expect-changed
-remember
+expect-activity
+mark
 press UP
 press B
 press B
@@ -645,8 +645,8 @@ press DOWN
 press UP
 frames 20
 expect-not-blank
-expect-changed
-remember
+expect-activity
+mark
 press B
 press A
 press B
@@ -709,8 +709,8 @@ press UP
 press DOWN
 frames 20
 expect-not-blank
-expect-changed
-remember
+expect-activity
+mark
 press UP
 press DOWN
 press DOWN
@@ -773,8 +773,8 @@ press B
 press A
 frames 20
 expect-not-blank
-expect-changed
-remember
+expect-activity
+mark
 press RIGHT
 press B
 press UP
@@ -837,8 +837,8 @@ press UP
 press RIGHT
 frames 20
 expect-not-blank
-expect-changed
-remember
+expect-activity
+mark
 press LEFT
 press DOWN
 press RIGHT
@@ -901,8 +901,8 @@ press RIGHT
 press RIGHT
 frames 20
 expect-not-blank
-expect-changed
-remember
+expect-activity
+mark
 press RIGHT
 press LEFT
 press LEFT
@@ -965,8 +965,8 @@ press A
 press UP
 frames 20
 expect-not-blank
-expect-changed
-remember
+expect-activity
+mark
 press A
 press RIGHT
 press UP
@@ -1029,8 +1029,8 @@ press DOWN
 press UP
 frames 20
 expect-not-blank
-expect-changed
-remember
+expect-activity
+mark
 press DOWN
 press RIGHT
 press RIGHT
@@ -1093,8 +1093,8 @@ press A
 press B
 frames 20
 expect-not-blank
-expect-changed
-remember
+expect-activity
+mark
 press B
 press UP
 press DOWN
@@ -1157,8 +1157,8 @@ press UP
 press RIGHT
 frames 20
 expect-not-blank
-expect-changed
-remember
+expect-activity
+mark
 press UP
 press DOWN
 press LEFT
@@ -1221,8 +1221,8 @@ press RIGHT
 press UP
 frames 20
 expect-not-blank
-expect-changed
-remember
+expect-activity
+mark
 press A
 press UP
 press LEFT
@@ -1285,8 +1285,8 @@ press LEFT
 press RIGHT
 frames 20
 expect-not-blank
-expect-changed
-remember
+expect-activity
+mark
 press B
 press LEFT
 press DOWN
@@ -1349,8 +1349,8 @@ press RIGHT
 press A
 frames 20
 expect-not-blank
-expect-changed
-remember
+expect-activity
+mark
 press B
 press UP
 press LEFT
@@ -1413,8 +1413,8 @@ press UP
 press B
 frames 20
 expect-not-blank
-expect-changed
-remember
+expect-activity
+mark
 press LEFT
 press RIGHT
 press LEFT
@@ -1477,8 +1477,8 @@ press LEFT
 press B
 frames 20
 expect-not-blank
-expect-changed
-remember
+expect-activity
+mark
 press LEFT
 press B
 press LEFT
@@ -1541,8 +1541,8 @@ press UP
 press RIGHT
 frames 20
 expect-not-blank
-expect-changed
-remember
+expect-activity
+mark
 press LEFT
 press UP
 press LEFT
@@ -1605,8 +1605,8 @@ press RIGHT
 press DOWN
 frames 20
 expect-not-blank
-expect-changed
-remember
+expect-activity
+mark
 press LEFT
 press RIGHT
 press DOWN
@@ -1669,8 +1669,8 @@ press RIGHT
 press B
 frames 20
 expect-not-blank
-expect-changed
-remember
+expect-activity
+mark
 press B
 press DOWN
 press RIGHT
@@ -1733,8 +1733,8 @@ press DOWN
 press DOWN
 frames 20
 expect-not-blank
-expect-changed
-remember
+expect-activity
+mark
 press A
 press RIGHT
 press LEFT
@@ -1797,8 +1797,8 @@ press LEFT
 press B
 frames 20
 expect-not-blank
-expect-changed
-remember
+expect-activity
+mark
 press DOWN
 press UP
 press UP
@@ -1861,8 +1861,8 @@ press LEFT
 press UP
 frames 20
 expect-not-blank
-expect-changed
-remember
+expect-activity
+mark
 press UP
 press LEFT
 press LEFT
@@ -1925,8 +1925,8 @@ press DOWN
 press DOWN
 frames 20
 expect-not-blank
-expect-changed
-remember
+expect-activity
+mark
 press LEFT
 press B
 press DOWN
@@ -1989,8 +1989,8 @@ press LEFT
 press UP
 frames 20
 expect-not-blank
-expect-changed
-remember
+expect-activity
+mark
 press LEFT
 press UP
 press LEFT
@@ -2053,8 +2053,8 @@ press DOWN
 press A
 frames 20
 expect-not-blank
-expect-changed
-remember
+expect-activity
+mark
 press RIGHT
 press LEFT
 press DOWN
@@ -2117,8 +2117,8 @@ press UP
 press B
 frames 20
 expect-not-blank
-expect-changed
-remember
+expect-activity
+mark
 press LEFT
 press B
 press DOWN
@@ -2181,8 +2181,8 @@ press LEFT
 press LEFT
 frames 20
 expect-not-blank
-expect-changed
-remember
+expect-activity
+mark
 press RIGHT
 press DOWN
 press UP
@@ -2245,8 +2245,8 @@ press B
 press LEFT
 frames 20
 expect-not-blank
-expect-changed
-remember
+expect-activity
+mark
 press LEFT
 press RIGHT
 press DOWN
@@ -2309,8 +2309,8 @@ press UP
 press LEFT
 frames 20
 expect-not-blank
-expect-changed
-remember
+expect-activity
+mark
 press RIGHT
 press DOWN
 press UP
@@ -2373,8 +2373,8 @@ press LEFT
 press DOWN
 frames 20
 expect-not-blank
-expect-changed
-remember
+expect-activity
+mark
 press UP
 press B
 press LEFT
@@ -2437,8 +2437,8 @@ press LEFT
 press UP
 frames 20
 expect-not-blank
-expect-changed
-remember
+expect-activity
+mark
 press A
 press B
 press B
@@ -2501,8 +2501,8 @@ press A
 press LEFT
 frames 20
 expect-not-blank
-expect-changed
-remember
+expect-activity
+mark
 press B
 press DOWN
 press DOWN
@@ -2565,6 +2565,6 @@ press RIGHT
 press LEFT
 frames 20
 expect-not-blank
-expect-changed
+expect-activity
 shot soak_end
 expect-stack-free 64

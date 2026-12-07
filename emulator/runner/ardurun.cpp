@@ -24,6 +24,7 @@
 //   print-screen-hash        print it (to record a reference)
 //   remember                 save the current screen hash
 //   expect-changed           screen differs from the remembered one
+//   expect-activity          the screen changed in some frame since the last mark
 //   expect-unchanged         screen equals the remembered one
 //   expect-stack-free N      lowest SP so far leaves >= N bytes above the end
 //                            of .data/.bss (found by Ardens, or --data-end)
@@ -57,6 +58,8 @@ struct Runner {
   // Seen since the last mark.
   bool seenRed = false, seenGreen = false, seenBlue = false, seenSound = false;
   uint32_t soundEdges = 0;     // waveform changes since the last mark
+  uint32_t screenMoves = 0;    // frames whose screen differed from the one before, since mark
+  uint64_t lastFrameHash = 0;
   int16_t lastSample = 0;
   uint32_t minSp = 0xFFFF;
   uint64_t remembered = 0;     // screen hash saved by "remember"
@@ -112,6 +115,8 @@ struct Runner {
     snd.clear();
     ab->core_state.cpu.serial_bytes.clear();
     if (ab->core_state.cpu.min_stack < minSp) minSp = ab->core_state.cpu.min_stack;
+    uint64_t h = screenHash();
+    if (h != lastFrameHash) { screenMoves++; lastFrameHash = h; }
     frame++;
   }
 
@@ -201,6 +206,7 @@ static int runScript(Runner& r, std::istream& in) {
     } else if (cmd == "mark") {
       r.seenRed = r.seenGreen = r.seenBlue = r.seenSound = false;
       r.soundEdges = 0;
+      r.screenMoves = 0;
     } else if (cmd == "expect-not-blank") {
       r.check(!r.blank(), lineNo, "screen not blank");
     } else if (cmd == "expect-blank") {
@@ -235,6 +241,8 @@ static int runScript(Runner& r, std::istream& in) {
       r.remembered = r.screenHash();
     } else if (cmd == "expect-changed") {
       r.check(r.screenHash() != r.remembered, lineNo, "screen changed since remember");
+    } else if (cmd == "expect-activity") {
+      r.check(r.screenMoves > 0, lineNo, "screen changed since mark");
     } else if (cmd == "expect-unchanged") {
       r.check(r.screenHash() == r.remembered, lineNo, "screen unchanged since remember");
     } else if (cmd == "print-screen-hash") {
