@@ -25,10 +25,19 @@ const path = require('path');
     return canvas.screenshot();
   };
 
-  await page.waitForTimeout(4500);              // Arduboy2 boot logo
+  // Arduboy2 boot logo: headless Chromium can run the emulator slower than
+  // real time, so wait for the screen to settle on the title, not a fixed time.
+  await page.waitForTimeout(3500);
+  let prev = await canvas.screenshot();
+  for (let i = 0; i < 40; i++) {
+    await page.waitForTimeout(500);
+    const cur = await canvas.screenshot();
+    if (cur.equals(prev)) break;
+    prev = cur;
+  }
   const title = await snap('web_title');
 
-  await page.keyboard.press('a');               // START
+  await page.keyboard.press('a', { delay: 150 }); // START (held long enough for a frame)
   await page.waitForTimeout(1500);              // floor generation + intro
   const intro = await snap('web_intro');
 
@@ -41,7 +50,7 @@ const path = require('path');
   const play = await snap('web_play');
 
   for (const k of ['ArrowRight', 'ArrowDown', 'ArrowLeft']) {
-    await page.keyboard.press(k);
+    await page.keyboard.press(k, { delay: 150 });
     await page.waitForTimeout(250);
   }
   await snap('web_moved');

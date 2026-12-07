@@ -49,6 +49,7 @@ test: $(BIN) $(HEX_GAME) $(HEX_HELLO) $(HEX_BTN)
 	$(BIN) $(HEX_BTN) --script tests/buttons.txt --shots $(SHOTS)
 	$(BIN) $(HEX_GAME) --script tests/zabardumaze.txt --shots $(SHOTS) \
 	  --data-end $$($(ROOT)/tools/data_end.sh $(ROOT)/build/ZabArduMaze/ZabArduMaze.elf)
+	$(BIN) $(HEX_GAME) --script tests/hunter.txt --shots $(SHOTS) --quiet
 	$(BIN) $(HEX_GAME) --script tests/soak.txt --shots $(SHOTS) --quiet \
 	  --data-end $$($(ROOT)/tools/data_end.sh $(ROOT)/build/ZabArduMaze/ZabArduMaze.elf)
 

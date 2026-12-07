@@ -65,6 +65,8 @@ uint8_t itemAt(uint8_t x, uint8_t y);
 void applyUpgrade(uint8_t type);
 // Trail age of a tile: 0 = newest, NONE = not on the trail.
 uint8_t trailAge(uint8_t x, uint8_t y);
+// True in the 30 turns before the hunter arrives (HUD warning).
+bool hunterWarning();
 
 // ---------------------------------------------------------------- bombs.cpp
 void bombsClear();

@@ -8,6 +8,7 @@ extern Arduboy2 arduboy;
 static BeepPin1 beep;
 
 static uint8_t flashFrames, shakeFrames, noiseFrames, blastFrames;
+static uint8_t hunterFrames, bannerFrames;
 static uint8_t ledFrames, ledR, ledG, ledB;
 static uint8_t blinkTimer;
 static int8_t shakeX, shakeY;
@@ -26,6 +27,7 @@ void fbBegin() { beep.begin(); }
 
 void fbReset() {
   flashFrames = shakeFrames = noiseFrames = blastFrames = ledFrames = blinkTimer = 0;
+  hunterFrames = bannerFrames = 0;
   shakeX = shakeY = 0;
   if (inverted) arduboy.invert(false);
   inverted = false;
@@ -53,9 +55,21 @@ void fbPickup() { led(0, 255, 0, 12); sound(beep.freq(1320), 8); }
 void fbFizzle() { sound(beep.freq(150), 6); }
 void fbStairs() { led(0, 64, 255, 20); sound(beep.freq(660), 12); }
 
+// Hunter warning: a low growl and a dim purple pulse.
+void fbHunterSoon() { led(80, 0, 120, 20); sound(beep.freq(110), 20); }
+
+// Hunter arrival: purple LED, a falling three-note moan, a shake, a banner.
+void fbHunter() {
+  led(160, 0, 255, 40);
+  hunterFrames = 36;
+  bannerFrames = 90;
+  if (shakeFrames < 6) shakeFrames = 6;
+}
+
 int8_t fbShakeX() { return shakeX; }
 int8_t fbShakeY() { return shakeY; }
 bool fbBlastVisible() { return blastFrames; }
+bool fbBanner() { return bannerFrames; }
 
 void fbFrame(bool playing) {
   beep.timer();
@@ -78,6 +92,14 @@ void fbFrame(bool playing) {
   }
 
   if (blastFrames) blastFrames--;
+  if (bannerFrames) bannerFrames--;
+
+  // Hunter moan: three falling notes, 12 frames each.
+  if (hunterFrames) {
+    if (hunterFrames % 12 == 0 && !noiseFrames)
+      sound(beep.freq(hunterFrames == 36 ? 330 : hunterFrames == 24 ? 247 : 165), 11);
+    hunterFrames--;
+  }
 
   // Noise burst: a new random low pitch every frame.
   if (noiseFrames) {

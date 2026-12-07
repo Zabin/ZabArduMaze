@@ -27,8 +27,15 @@ through one wall), Cluster (extra small bombs), Remote (level 2: one bomb at a
 time), Kick (level 2: slides further and over enemies), Heal, Shield, Torch.
 
 **Floor modifiers** from depth 3: Dark, Brittle, Crowded, Flooded (no bombs in
-water), Quiet (few enemies, the hunter comes sooner). Stay too long on any
-floor and the hunter comes through the walls for you.
+water), Quiet (few enemies, the hunter comes sooner).
+
+**The hunter:** stay too long on a floor (240 turns at 1X, 120 at 2X, half that
+on Quiet floors; never in FREE) and a flickering wraith comes for you through
+the walls. It has 3 HP and moves every 3rd turn (every 2nd at 2X). 30 turns
+before it arrives, the LED pulses purple, a low tone sounds and a `!` blinks
+at the right of the HUD. When it arrives, the LED glows purple, a falling
+three-note moan plays and "SOMETHING STIRS" flashes on screen. It comes in at
+the entrance, or up the stairs if you are standing on the entrance.
 
 ## Build
 The sketch is in `ZabArduMaze/` and needs only the

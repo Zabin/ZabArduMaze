@@ -50,6 +50,12 @@ static void drawHud() {
   if (player.upg[U_REMOTE]) { sprite(x, 56, SPR_I_REMOTE); x += 9; }
   if (player.upg[U_KICK])   { sprite(x, 56, SPR_I_KICK); x += 9; }
   if (player.torch)         { sprite(x, 56, SPR_I_TORCH); }
+
+  // Hunter coming: a blinking "!" at the right end.
+  if (hunterWarning() && (arduboy.frameCount & 16)) {
+    arduboy.setCursor(122, 57);
+    arduboy.print('!');
+  }
 }
 
 void drawGame() {
@@ -91,7 +97,12 @@ void drawGame() {
         entity(sx, sy, (bombs[b].flags & BF_SMALL) ? SPR_BOMB_SMALL : SPR_BOMB);
 
       uint8_t e = enemyAt(x, y);
-      if (e != NONE && !(enemies[e].stun && blink)) entity(sx, sy, (const uint8_t*)pgm_read_ptr(&ENEMY_SPRITES[enemies[e].type]));
+      if (e != NONE && !(enemies[e].stun && blink)) {
+        const uint8_t* bmp = (const uint8_t*)pgm_read_ptr(&ENEMY_SPRITES[enemies[e].type]);
+        // The hunter is a ghost: it flickers out one frame in four. (No
+        // backing was tried, but over a wall it became an unreadable blob.)
+        if (enemies[e].type != E_HUNTER || (arduboy.frameCount & 3)) entity(sx, sy, bmp);
+      }
 
       if (showBlast && blastAt(x, y)) entity(sx, sy, SPR_BLAST);
     }
@@ -103,6 +114,13 @@ void drawGame() {
     entity((player.x - camX) * 8 + ox, (player.y - camY) * 8 + oy, SPR_PLAYER);
 
   drawHud();
+
+  if (fbBanner()) {
+    arduboy.fillRect(16, 20, 96, 15, BLACK);
+    arduboy.drawRect(16, 20, 96, 15, WHITE);
+    arduboy.setCursor(20, 24);
+    arduboy.print(F("SOMETHING STIRS"));
+  }
 }
 
 static void printUpgradeName(uint8_t u) {

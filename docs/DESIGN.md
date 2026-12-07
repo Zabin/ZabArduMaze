@@ -60,7 +60,7 @@ This document captures the design decisions. The first playable version is in `Z
 | Splitter | 9 | Splits into 2 pacers on death |
 | Kicker | 11 | Kicks adjacent bombs away |
 | Bomber | 13 | Drops its own bombs and flees them |
-| Hunter | timer | Spawns at the entrance after N turns, slow, relentless |
+| Hunter | timer | Spawns at the entrance (or the stairs if the player is on the entrance) after N turns, slow, relentless |
 
 - Difficulty multiplier d: d=0 means no enemies. Otherwise first-depth thresholds are divided by d, and enemy count (~base + depth*k*d, capped at 12) and speed scale with d.
 - Scent trail: a decaying value per tile near the player (reusing the scratch buffer), so stalkers don't need pathfinding.
@@ -89,6 +89,6 @@ Map 240 B + visited 120 B + scent/scratch 240 B + enemies 48 B + bombs ~32 B + p
 - **Scent trail:** a 24-step ring buffer of the player's last positions instead of a decaying value per tile. Stalkers step onto the freshest trail tile next to them. It costs 49 bytes and no per-turn decay pass.
 - **Blast overlay:** stored in the generation scratch buffer, which is free during play.
 - **Fuse:** a bomb skips its first tick on the turn it is placed, so the player gets 3 full moves to escape. With the remote upgrade the fuse is 8 turns as a fallback.
-- **Hunter:** drifts through walls toward the player (a wraith), every 3rd turn at 1x and every 2nd at 2x, with 3 HP.
+- **Hunter:** drifts through walls toward the player (a wraith), every 3rd turn at 1x and every 2nd at 2x, with 3 HP. It flickers so it reads as unlike other enemies. Warned 30 turns ahead (purple LED pulse, low tone, blinking `!` on the HUD); its arrival has a purple LED, a falling three-note moan, a shake and a "SOMETHING STIRS" banner.
 - **Shield:** each shield pickup adds one charge (up to 3), rather than a level.
 - **Pacers:** turn at walls and only reverse at dead ends, so they follow winding corridors instead of jittering back and forth.

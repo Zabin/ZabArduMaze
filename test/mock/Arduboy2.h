@@ -72,6 +72,10 @@ class Arduboy2 {
   void fillRect(int16_t x, int16_t y, uint8_t w, uint8_t h, uint8_t c) {
     for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) drawPixel(x + i, y + j, c);
   }
+  void drawRect(int16_t x, int16_t y, uint8_t w, uint8_t h, uint8_t c) {
+    for (int i = 0; i < w; i++) { drawPixel(x + i, y, c); drawPixel(x + i, y + h - 1, c); }
+    for (int j = 0; j < h; j++) { drawPixel(x, y + j, c); drawPixel(x + w - 1, y + j, c); }
+  }
   static Arduboy2* self;
   static void drawBitmap(int16_t x, int16_t y, const uint8_t* bmp, uint8_t w, uint8_t h, uint8_t c) {
     for (int i = 0; i < w; i++)

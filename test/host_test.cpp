@@ -6,7 +6,7 @@
 #include <string.h>
 #include <vector>
 
-extern int fbBlasts, fbHurts, fbStairsCount;
+extern int fbBlasts, fbHurts, fbStairsCount, fbHunterSoons, fbHunters;
 
 static int failures = 0;
 #define CHECK(cond, ...)                                       \
@@ -287,6 +287,36 @@ static uint8_t botAction() {
 }
 
 // Random play over many runs: checks invariants every turn.
+// The hunter is announced 30 turns early, then on arrival; never in free play.
+static void testHunterWarning() {
+  for (uint8_t diff = 0; diff <= 2; diff++) {
+    worldNewRun(7, diff);
+    worldNewFloor();
+    enemiesClear();               // nothing else on the floor to interfere
+    // At 1x step off the entrance; at 2x camp on it, so the hunter has to
+    // come up the stairs instead.
+    if (diff == 1)
+      for (uint8_t d = A_UP; d <= A_LEFT; d++)
+        if (worldPlayerAction(d) == TURN_DONE) break;
+    fbHunterSoons = fbHunters = 0;
+    uint16_t at = game.hunterAt;
+    bool warnedEarly = false;
+    for (uint16_t t = 0; t < 300 && !game.hunterSpawned; t++) {
+      worldPlayerAction(A_B);
+      if (fbHunterSoons && !fbHunters && hunterWarning()) warnedEarly = true;
+    }
+    if (diff == 0) {
+      CHECK(fbHunterSoons == 0 && fbHunters == 0 && !hunterWarning(), "free play: no hunter");
+    } else {
+      CHECK(fbHunterSoons == 1, "diff %d: one early warning (got %d)", diff, fbHunterSoons);
+      CHECK(fbHunters == 1, "diff %d: one arrival (got %d)", diff, fbHunters);
+      CHECK(warnedEarly, "diff %d: HUD warning before arrival", diff);
+      CHECK(game.turns == at, "diff %d: arrives on turn %u (got %u)", diff, at, game.turns);
+      CHECK(!hunterWarning(), "diff %d: HUD warning off after arrival", diff);
+    }
+  }
+}
+
 static void testRandomPlay() {
   srand(7);
   int deaths = 0, descents = 0, maxDepth = 0, turnsTotal = 0;
@@ -364,6 +394,7 @@ int main(int argc, char** argv) {
   }
   testGeneration();
   testBombs();
+  testHunterWarning();
   testRandomPlay();
   printf("RAM for game state: map %zu + seen %zu + scratch %zu + bombs %zu + enemies %zu + items %zu + game %zu + player %zu = %zu bytes\n",
          sizeof(mapData), sizeof(seenBits), sizeof(scratch), sizeof(bombs), sizeof(enemies),

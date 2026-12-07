@@ -167,11 +167,27 @@ void worldNewFloor() {
 
 // ---------------------------------------------------------------- turn
 
+#define HUNTER_WARN 30   // turns of warning before the hunter arrives
+
+bool hunterWarning() {
+  return game.hunterAt && !game.hunterSpawned && game.turns + HUNTER_WARN >= game.hunterAt;
+}
+
 static void spawnHunter() {
+  if (game.hunterAt && game.turns + HUNTER_WARN == game.hunterAt) fbHunterSoon();
   if (game.hunterSpawned || !game.hunterAt || game.turns < game.hunterAt) return;
+  // It comes in at the entrance, or up the stairs if the entrance is taken,
+  // so camping on the entrance does not hold it off.
   uint8_t x = game.floor.startX, y = game.floor.startY;
-  if (enemyAt(x, y) != NONE || (player.x == x && player.y == y)) return;
-  if (spawnEnemy(E_HUNTER, x, y) != NONE) game.hunterSpawned = true;
+  if (enemyAt(x, y) != NONE || (player.x == x && player.y == y)) {
+    x = game.floor.stairsX;
+    y = game.floor.stairsY;
+    if (enemyAt(x, y) != NONE || (player.x == x && player.y == y)) return;
+  }
+  if (spawnEnemy(E_HUNTER, x, y) != NONE) {
+    game.hunterSpawned = true;
+    fbHunter();
+  }
 }
 
 static void endTurn() {
