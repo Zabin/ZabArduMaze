@@ -151,6 +151,9 @@ int main() {
   frame(0);
   if (state != ST_PLAY) { printf("FAIL: release B did not resume\n"); return 1; }
 
+  // Save point: written at the floor start; survives until quit.
+  if (runSaveDepth() != game.depth) { printf("FAIL: no save point for this floor\n"); return 1; }
+
   // Walk toward the stairs, bombing soft blocks on the way, until we have
   // gone down a couple of floors or died.
   int frames = 0, retreat = 0, savedMid = 0;
@@ -201,6 +204,21 @@ int main() {
   for (int i = 0; i < 30; i++) frame(0);
   press(A_BUTTON);
   if (state != ST_TITLE) { printf("FAIL: A on death screen did not go to title\n"); return 1; }
+  if (runSaveDepth()) { printf("FAIL: death kept the save point\n"); return 1; }
+
+  // Start a run, then CONTINUE it from the title, then quit from pause.
+  press(A_BUTTON);
+  if (state != ST_INTRO || runSaveDepth() != 1) { printf("FAIL: new run has no save point\n"); return 1; }
+  uint16_t runsBefore = save.runs;
+  state = ST_TITLE; menu = 0;          // as after switching off and on
+  frame(0);
+  press(A_BUTTON);
+  if (state != ST_INTRO || save.runs != runsBefore) { printf("FAIL: CONTINUE\n"); return 1; }
+  press(A_BUTTON);
+  for (int i = 0; i < HOLD_PAUSE + 2; i++) frame(B_BUTTON);
+  for (int i = 0; i < 5; i++) frame(A_BUTTON | B_BUTTON);
+  frame(0);
+  if (state != ST_TITLE || runSaveDepth()) { printf("FAIL: quit (state %d, save %d)\n", state, runSaveDepth()); return 1; }
   printf("best depth saved: %d, runs %d\n", save.best[1], save.runs);
   printf("SIM PASSED\n");
   return 0;

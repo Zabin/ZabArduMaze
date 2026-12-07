@@ -19,6 +19,8 @@ press A
 frames 30
 shot zm_intro
 expect-eeprom 437 1          # runs = 1
+expect-eeprom 448 82         # save point for floor 1 written ('R' at 0x1C0)
+expect-eeprom 452 1          # its depth
 remember
 press A
 frames 10
@@ -65,12 +67,32 @@ frames 60
 expect-eeprom 437 1          # still 1 run: nothing pressed "retry"
 shot zm_dead
 expect-eeprom 435 1          # best depth at 1x = 1
+expect-eeprom 448 0          # dying deletes the save point
 
 # Reset like switching the console off and on: EEPROM survives.
 reset
 frames 200
 expect-eeprom 437 1
 shot zm_title_again
+
+# Save point: start a run, switch off, CONTINUE it, then quit from pause.
+press A
+frames 60
+expect-eeprom 437 2          # runs = 2
+expect-eeprom 448 82
+reset
+frames 200
+shot zm_continue             # title shows CONTINUE D1 1X
+press A
+frames 30
+expect-eeprom 437 2          # continuing doesn't count as a new run
+shot zm_continued
+frames 120
+hold B 40
+hold A+B 5
+frames 10
+expect-eeprom 448 0          # quitting deletes the save point
+shot zm_quit
 
 # The deepest the stack went during all of this.
 expect-stack-free 96

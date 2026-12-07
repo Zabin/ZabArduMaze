@@ -7,8 +7,8 @@ Arduboy2 library and runs on an original (non-FX) Arduboy. User-facing docs:
 `docs/PLAYTEST.md`.
 
 ## Hard limits (check after every game change)
-- Flash 28 672 B usable (the bootloader is at 0x7000). Now about 22.3 KB.
-- RAM 2 560 B. Data + bss about 2 161 B, with about 270 B of stack headroom.
+- Flash 28 672 B usable (the bootloader is at 0x7000). Now about 22.9 KB.
+- RAM 2 560 B. Data + bss about 2 162 B, with about 250 B of stack headroom.
   **RAM is the tight budget.** No heap, no recursion (bomb chains use a
   queue), all memory static.
 - `tools/build_hex.sh ZabArduMaze` builds `build/ZabArduMaze/ZabArduMaze.hex`
@@ -56,7 +56,9 @@ Arduboy2 library and runs on an original (non-FX) Arduboy. User-facing docs:
   `docs/PLAYTEST.md`.
 - `enemies.cpp` (heart drops, tough enemies past the cap), `render.*`
   (two-frame animation, pause map), `feedback.*` (LED, sound, shake, banner),
-  `save.*` (9 bytes of EEPROM at `EEPROM_STORAGE_SPACE_START + 0x1A0`).
+  `save.*` (9 bytes of EEPROM at `EEPROM_STORAGE_SPACE_START + 0x1A0`,
+  absolute 0x1B0; the suspended run, 19 bytes, at 0x1C0, written at every
+  floor start and deleted on death or quit).
 - `sprites.h` is generated: edit the ASCII art in `tools/gen_sprites.py`
   (style rules are at its top), then run `python3 tools/gen_sprites.py`.
 

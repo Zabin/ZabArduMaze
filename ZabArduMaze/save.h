@@ -12,3 +12,14 @@ struct SaveData {
 extern SaveData save;
 void saveLoad();
 void saveWrite();
+
+// Suspended run: written at the start of every floor, so switching off and
+// choosing CONTINUE later restarts that floor with the HP, shield, torch and
+// upgrades you arrived with. Floors are rebuilt from the seed, so only the
+// player's state is stored (19 bytes). Deleted on death and on quit, so
+// there is still permadeath.
+void runSaveWrite();              // from game and player, after worldNewFloor()
+bool runSaveLoad();               // into game and player, then worldNewFloor()
+void runSaveClear();
+uint8_t runSaveDepth();           // 0 = no suspended run
+uint8_t runSaveMode();

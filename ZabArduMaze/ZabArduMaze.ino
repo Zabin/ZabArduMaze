@@ -24,6 +24,11 @@ static uint8_t timer;              // intro timer
 static uint8_t repeatTimer;        // held-direction repeat
 static uint8_t bHeld;              // frames B has been held
 static bool newBest;
+// Title ignores buttons until all are up. Quitting with A+B could
+// otherwise start a run: pressed() reads the pins live, justPressed() the
+// state polled at the start of the frame, so an A that went down mid-frame
+// quits the pause and then counts as a fresh press on the title.
+static bool titleWait;
 
 #define HOLD_PAUSE 30
 
@@ -64,6 +69,19 @@ static void startRun() {
   saveWrite();
   worldNewRun(seed, difficulty);
   worldNewFloor();
+  runSaveWrite();
+  fbReset();
+  newBest = false;
+  timer = 0;
+  state = ST_INTRO;
+}
+
+// CONTINUE: restart the suspended run at the floor it was saved on.
+static void continueRun() {
+  if (!runSaveLoad()) return;
+  difficulty = game.difficulty;
+  seed = game.runSeed;
+  worldNewFloor();
   fbReset();
   newBest = false;
   timer = 0;
@@ -83,9 +101,11 @@ static void handleTurn(uint8_t result) {
     game.depth++;
     recordDepth();
     worldNewFloor();
+    runSaveWrite();   // save point: switch off now and CONTINUE from here
     timer = 0;
     state = ST_INTRO;
   } else if (result == TURN_DEAD) {
+    runSaveClear();
     recordDepth();
     fbReset();
     arduboy.setRGBled(255, 0, 0);
@@ -96,7 +116,7 @@ static void handleTurn(uint8_t result) {
 
 // ---------------------------------------------------------------- states
 
-static void updateTitle() {
+static void titleInput(uint8_t saved) {
   if (arduboy.justPressed(UP_BUTTON) && menu > 0) menu--;
   if (arduboy.justPressed(DOWN_BUTTON) && menu < 3) menu++;
   int8_t change = arduboy.justPressed(RIGHT_BUTTON) ? 1 : (arduboy.justPressed(LEFT_BUTTON) ? -1 : 0);
@@ -107,11 +127,21 @@ static void updateTitle() {
     if (arduboy.audio.enabled()) arduboy.audio.off(); else arduboy.audio.on();
     arduboy.audio.saveOnOff();
   }
+  // With a suspended run, the first row is CONTINUE: A resumes it, B drops
+  // it and starts a new run with the settings below.
   if (arduboy.justPressed(A_BUTTON)) {
     if (menu == 2) seed = randomSeed16();   // A on the seed: new random seed
+    else if (saved && menu == 0) continueRun();
     else startRun();
   }
+  if (saved && menu == 0 && arduboy.justPressed(B_BUTTON)) startRun();
   if (arduboy.justPressed(B_BUTTON) && menu == 2 && save.lastSeed) seed = save.lastSeed;
+}
+
+static void updateTitle() {
+  if (titleWait && !arduboy.buttonsState()) titleWait = false;
+  uint8_t saved = runSaveDepth();
+  if (!titleWait) titleInput(saved);
 
   arduboy.setTextSize(2);
   arduboy.setCursor(16, 0);
@@ -121,7 +151,14 @@ static void updateTitle() {
   arduboy.setCursor(0, 20 + menu * 9);
   arduboy.print('>');
   arduboy.setCursor(8, 20);
-  arduboy.print(F("START"));
+  if (saved) {
+    arduboy.print(F("CONTINUE D"));
+    arduboy.print(saved);
+    arduboy.print(' ');
+    printMode(runSaveMode());
+  } else {
+    arduboy.print(F("START"));
+  }
   arduboy.setCursor(8, 29);
   arduboy.print(F("MODE  "));
   printMode(difficulty);
@@ -136,8 +173,8 @@ static void updateTitle() {
 
   arduboy.setCursor(0, 57);
   if (menu == 2) arduboy.print(F("A:NEW  B:LAST  <>:+-1"));
-  else arduboy.print(F("RUNS "));
-  if (menu != 2) arduboy.print(save.runs);
+  else if (saved && menu == 0) arduboy.print(F("A:CONTINUE  B:NEW RUN"));
+  else { arduboy.print(F("RUNS ")); arduboy.print(save.runs); }
 }
 
 static void updateIntro() {
@@ -191,8 +228,10 @@ static void updatePause() {
   if (arduboy.justPressed(DOWN_BUTTON)) pauseMap = !pauseMap;
   drawPause(pauseMap);
   if (arduboy.pressed(A_BUTTON) && arduboy.pressed(B_BUTTON)) {
+    runSaveClear();   // quitting ends the run, like dying
     fbReset();
     state = ST_TITLE;
+    titleWait = true;
     return;
   }
   if (arduboy.justReleased(B_BUTTON)) {
@@ -225,6 +264,7 @@ static void updateDead() {
   if (arduboy.justPressed(A_BUTTON)) {
     seed = randomSeed16();
     state = ST_TITLE;
+    titleWait = true;
   } else if (arduboy.justPressed(B_BUTTON)) {
     startRun();   // same seed again
   }

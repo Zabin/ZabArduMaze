@@ -60,6 +60,7 @@ class Arduboy2 {
   bool nextFrame() { frameCount++; return true; }
   void pollButtons() { prev = cur; cur = mockButtons; }
   bool pressed(uint8_t b) { return (cur & b) == b; }
+  uint8_t buttonsState() { return mockButtons; }
   bool justPressed(uint8_t b) { return (cur & b) && !(prev & b); }
   bool justReleased(uint8_t b) { return !(cur & b) && (prev & b); }
   void clear() { memset(pix, 0, sizeof(pix)); }

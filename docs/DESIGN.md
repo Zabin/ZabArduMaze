@@ -114,3 +114,16 @@ Map 240 B + visited 120 B + scent/scratch 240 B + enemies 48 B + bombs ~32 B + p
   blasts flicker every 4. About 220 B flash.
 - **Pause map:** while paused, DOWN toggles a 62×62 map (2 px a tile) of seen
   tiles, the stairs once seen and the blinking player. 494 B flash, 1 B RAM.
+
+## Save point (suspend)
+- Written at the start of every floor (`runSaveWrite()` after
+  `worldNewFloor()`): seed, mode, depth, HP, shield, torch and upgrade levels,
+  19 bytes at EEPROM 0x1C0. Floors are rebuilt from the seed, so nothing else
+  is stored. `EEPROM.put` only rewrites changed bytes.
+- The title's first row becomes CONTINUE Dn while a save exists: A resumes,
+  B starts a new run. Death and quitting from pause delete it (permadeath
+  kept; the user chose suspend-only over checkpoints).
+- The title ignores buttons until all are released after a quit or death.
+  Found while testing this: `pressed()` reads the pins live but
+  `justPressed()` uses the state polled at frame start, so an A that went
+  down mid-frame quit the pause and then started a new run on the title.

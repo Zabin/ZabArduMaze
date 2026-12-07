@@ -17,6 +17,12 @@ Enemies, fuses and timers only move when you act. The RGB LED blinks and the
 speaker ticks while a bomb is burning, faster as it gets close.
 
 **Modes:** FREE (no enemies), 1X (normal), 2X (hard: more enemies, sooner, faster).
+
+**Save point:** the run is saved each time you reach a new floor. Switch off
+whenever you like; the title then shows CONTINUE (with the depth and mode):
+A resumes at the start of that floor with the HP, shield and upgrades you
+arrived with, B starts a new run instead. Dying or quitting from the pause
+screen deletes the save, so death is still permanent.
 On the title screen, A on the SEED row picks a new random seed, B restores the
 last seed, and left/right step through seeds so you can share one.
 
@@ -229,9 +235,9 @@ and checks it in headless Chromium. Open the file to play; drop any other
 Arduboy `.hex` on the screen to run it instead.
 
 ### Measured on the AVR build
-- Flash 22 280 B of 28 672 B (the last 4 KB is the bootloader); the image ends
-  at 0x5708.
-- RAM 2 161 B of 2 560 B for data and bss. Lowest stack seen: 272 B above the
+- Flash 22 854 B of 28 672 B (the last 4 KB is the bootloader); the image ends
+  at 0x5946.
+- RAM 2 162 B of 2 560 B for data and bss. Lowest stack seen: 254 B above the
   data. All memory is static: no heap, no recursion (bomb chains use a queue),
   so deeper floors don't use more stack.
 - The Arduboy2 boot logo takes about 3 s, during which buttons are ignored.
@@ -252,6 +258,10 @@ Things that were cut or not verified:
   and button timing used for seeding are deterministic there) but changes
   whenever the code does. The hunter script therefore loads seed `6A37`
   through the save's "last seed" (`poke-eeprom`). Real hardware varies.
+- The save point restores the start of the floor, so switching off mid-floor
+  and continuing replays that floor from its start (same layout, enemies
+  and items). Accepted: it can't be avoided without saving every turn, which
+  would wear the EEPROM.
 - The entrance check for sealed pockets is an approximation: it searches for
   an escape from each soft block's blast with the starting fuse and range
   (Wide 1 to 3), not every upgrade combination.
