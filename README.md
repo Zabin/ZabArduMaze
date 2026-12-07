@@ -89,7 +89,24 @@ test/mc --replay SEED --diff 1 --bot player
 ```
 prints every turn and the map where the run ended. Bots aren't people: treat
 the player bot as a reference point for comparing changes, not as how
-players will do.
+players will do. `tools/mc_dashboard.py` turns the report into the data files
+of the results dashboard.
+
+First full batch (5 000 runs per bot and mode):
+- **Water softlock (bug):** about 3.8% of floors from depth 3 can't be
+  finished with basic bombs. A soft block on the only way to the stairs can
+  only be reached from a water tile, and bombs fizzle in water. These are
+  Flooded floors, which also have the highest death rate (34% per floor at
+  1X against 9% for normal floors).
+- **Depth:** the player bot reaches median depth 6 at 1X and 3 at 2X (p90 11
+  and 5). With fog of war it reaches about half that.
+- **Deaths:** pacers cause most deaths on floors 1-2; stalkers take over from
+  depth 3. Own bombs cause 12% of deaths at 1X, and the hunter 10%.
+- **Hunter at 2X:** it appears on 47% of the player bot's floors, because its
+  120-turn timer is close to the median floor time (112 turns).
+- **Upgrades:** Spread, Shield, Remote and Heal are worth +0.6 to +0.9 depth
+  as a starting upgrade. Bombs, Pierce, Kick and Torch measure as flat, partly
+  because of the bot (it never kicks and sees the whole map).
 
 ## Emulator
 The real compiled `.hex` runs on [Ardens](https://github.com/tiberiusbrown/Ardens)
