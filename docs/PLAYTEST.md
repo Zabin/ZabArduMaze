@@ -134,3 +134,40 @@ In order of value for effort:
 11. **Bombs (+1) is the weakest upgrade for the bot.** If hand testing agrees,
     fold it into Cluster or Remote level 2, or make the second bomb fuse
     independently (drop, walk, drop: a trap line).
+
+## Round 2 results
+
+Implemented: 2 (sealed pockets), 3 (hunter timer scaled with the stairs
+distance), 4 and 5 (a killed enemy drops a heart half the time, the hunter
+always), 8 (pause map, 494 B flash, 1 B RAM), 9 (modifiers from depth 4 at
+2X), 10 (tough enemies past the cap). Recommendation 6 became animation for
+every actor rather than a facing pixel; 7 was left as is. Full batch, 5 000
+runs per bot and mode, compared with the previous batch:
+
+| | Before | After |
+|---|---|---|
+| Player bot, 1X: median depth (p90) | 6 (12) | 7 (18) |
+| Player bot, 2X: median depth (p90) | 3 (5) | 4 (7) |
+| With fog, 1X / 2X median | 3 / 1 | 4 / 2 |
+| Free play: stuck / dead runs | 7.5% / 8.1% | 0.04% / 3.6% |
+| Hunter appears, 1X / 2X floors | 9.5% / 47% | 7.1% / 25% |
+| Hunter share of deaths, 1X / 2X | 4.5% / 9.2% | 2.4% / 3.9% |
+| Kills per floor, 1X | 0.35 | 0.67 |
+| Own-bomb share of deaths, 1X / 2X | 15% / 8% | 16% / 12% |
+| Wide / Spread as a starting upgrade | +1.2 / +1.5 | +3.9 / +3.0 |
+
+Kills now come with a reward, so the kill upgrades are worth much more:
+Wide crosses the "+3 depth" target. Long runs got longer (p90 12 → 18 at
+1X): tough enemies past the cap don't offset the extra hearts.
+
+Next recommendations:
+1. **Trim the heart drop** if long runs feel too easy by hand: 1 in 3
+   instead of 1 in 2, or no drops above max HP + 1. That also pulls Wide
+   back under +3.
+2. **Pacers** still cause 82% of floor 1-2 deaths at 1X. If the animation
+   doesn't help human players read them, spawn them further from the start
+   on floor 1.
+3. **Blast preview** (recommendation 1) is still open; own bombs are now a
+   slightly larger share of deaths, because other causes fell.
+4. The free-play stuck runs left (2 in 5 000) and the 1X/2X "stuck" runs
+   are the bot hitting its turn cap with the hunter out, not sealed floors.
