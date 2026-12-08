@@ -73,6 +73,10 @@ Arduboy2 library and runs on an original (non-FX) Arduboy. User-facing docs:
   `git -c push.negotiate=true push origin claude/bomb-maze`. Commit and push
   each finished piece, and update the PR description (REST: `gh api -X PATCH
   repos/Zabin/ZabArduMaze/pulls/1`; GraphQL is blocked).
+- If flash or RAM runs short, first ask the user about scrapping the title
+  screen's maze backdrop (`drawTitleBackdrop` and the `mapSeed`
+  regeneration in `updateTitle`): it frees 554 B flash and 2 B RAM. The
+  user likes it but named it as the first thing to cut.
 - Prefer cutting corners over gold-plating, but it must really run on an
   Arduboy, and every cut corner goes in the README's "Known shortcuts".
 - Check visual changes in emulator screenshots (`build/shots/`).
