@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZabArduMaze Emulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE  occasion: a game you can pick up and play, plus a tester's toolbox
+   IDEA   the Arduboy itself: a credit-card handheld in a graphite case
+   PICTURE the device, life size-ish, with the live emulated screen, D-pad, A/B and RGB LED
+   COLOUR desk-grey ground, graphite case, black glass screen, bomb-red accent
+   TYPE   Chakra Petch (console lettering) + Inter
+   LAYOUT laptop: device left, controls and key map right; phone: title, device, controls */
+:root{color-scheme:light dark;--bg:light-dark(#d9dbd7,#131517);--ink:light-dark(#17191b,#e9ebe7);--muted:light-dark(#4b5054,#a6abaf);--panel:light-dark(#eceeea,#1c1f22);--edge:light-dark(#b9bdb8,#33383c);--case:#26292c;--case2:#1a1c1e;--accent:#e2432d}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1180px;margin:0 auto;padding:clamp(20px,3vw,40px) max(4vw,16px)}
+h1{font:700 clamp(30px,4vw,44px)/1.05 "Chakra Petch",Inter,sans-serif;letter-spacing:-.02em;margin:0 0 6px;text-wrap:balance}
+.lede{margin:0 0 24px;color:var(--muted);max-width:62ch}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:clamp(20px,3vw,40px);align-items:start}
+.device{background:linear-gradient(160deg,#34383b,var(--case) 40%,var(--case2));border-radius:28px;padding:22px 22px 26px;box-shadow:inset 0 1px 0 #5a6064,inset 0 -2px 0 #0e0f10,0 18px 30px -18px #000a;color:#cfd3d6}
+.top{display:flex;align-items:center;justify-content:space-between;margin:0 6px 12px;font:700 15px "Chakra Petch",sans-serif;letter-spacing:.02em}
+.led{width:14px;height:14px;border-radius:50%;background:#2a2d30;box-shadow:inset 0 1px 2px #000;transition:background .05s}
+.bezel{background:#0b0c0d;border-radius:12px;padding:14px;box-shadow:inset 0 2px 6px #000}
+.screen{position:relative;aspect-ratio:2/1;background:#000;border-radius:3px;overflow:hidden}
+.screen canvas{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;outline:none}
+.screen.drag{outline:3px dashed var(--accent);outline-offset:4px}
+.pads{display:flex;justify-content:space-between;align-items:center;margin-top:22px;padding:0 4px}
+.dpad{display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,52px)}
+.btn{appearance:none;border:0;background:radial-gradient(circle at 40% 35%,#4a4f53,#2b2e31 70%);color:#aeb3b7;font:700 15px "Chakra Petch",sans-serif;box-shadow:0 3px 0 #0d0e0f,inset 0 1px 0 #63696d;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
+.btn:active,.btn.on{transform:translateY(2px);box-shadow:0 1px 0 #0d0e0f,inset 0 1px 0 #63696d;background:#24272a}
+.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.dpad .btn{border-radius:8px}
+.dpad [data-k=ArrowUp]{grid-area:1/2}.dpad [data-k=ArrowLeft]{grid-area:2/1}.dpad [data-k=ArrowRight]{grid-area:2/3}.dpad [data-k=ArrowDown]{grid-area:3/2}
+.hub{grid-area:2/2;background:#2b2e31;border-radius:4px;margin:2px}
+.ab{display:flex;gap:18px;transform:rotate(-14deg)}
+.ab .btn{width:64px;height:64px;border-radius:50%;font-size:20px}
+.ab .b{margin-top:-26px}
+.panel{background:var(--panel);border:1px solid var(--edge);border-radius:14px;padding:20px}
+.panel h2{font:700 20px "Chakra Petch",sans-serif;margin:0 0 12px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.act{appearance:none;font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--edge);background:var(--bg);color:var(--ink);cursor:pointer}
+.act.main{background:var(--accent);border-color:var(--accent);color:#fff}
+.act:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.status{font-size:14px;color:var(--muted);margin:0 0 16px;overflow-wrap:anywhere}
+.status b{color:var(--ink)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+td{padding:7px 0;border-top:1px solid var(--edge);vertical-align:top}
+td:first-child{width:42%;padding-right:12px}
+kbd{font:600 13px ui-monospace,monospace;background:var(--bg);border:1px solid var(--edge);border-bottom-width:2px;border-radius:5px;padding:1px 6px;white-space:nowrap}
+.note{font-size:13px;color:var(--muted);margin:14px 0 0}
+.note a{color:inherit}
+.loading{position:absolute;inset:0;display:grid;place-items:center;color:#8f969b;font:500 14px "Chakra Petch",sans-serif}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:420px){.device{padding:14px 12px 18px;border-radius:20px}.bezel{padding:8px}.dpad{grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,44px)}.ab .btn{width:54px;height:54px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>ZabArduMaze on a real AVR emulator</h1>
+  <p class="lede">The compiled game, cycle by cycle on an emulated ATmega32u4, using the Ardens emulator. Drop in any other Arduboy .hex to test it the same way.</p>
+  <div class="grid">
+    <section class="device" aria-label="Emulated Arduboy">
+      <div class="top"><span>ARDUBOY</span><span class="led" id="led" title="RGB LED"></span></div>
+      <div class="bezel">
+        <div class="screen" id="screen">
+          <div class="loading" id="loading">Starting emulator…</div>
+          <canvas id="canvas" tabindex="0" aria-label="Game screen"></canvas>
+        </div>
+      </div>
+      <div class="pads">
+        <div class="dpad">
+          <button class="btn" data-k="ArrowUp" aria-label="Up">▲</button>
+          <button class="btn" data-k="ArrowLeft" aria-label="Left">◀</button>
+          <span class="hub"></span>
+          <button class="btn" data-k="ArrowRight" aria-label="Right">▶</button>
+          <button class="btn" data-k="ArrowDown" aria-label="Down">▼</button>
+        </div>
+        <div class="ab">
+          <button class="btn b" data-k="KeyS" aria-label="B button">B</button>
+          <button class="btn" data-k="KeyA" aria-label="A button">A</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Test bench</h2>
+      <div class="row">
+        <button class="act main" id="restart">Restart ZabArduMaze</button>
+        <button class="act" id="pick">Load a .hex…</button>
+        <input type="file" id="file" accept=".hex,.arduboy,.bin,.elf" hidden>
+      </div>
+      <p class="status" id="status">Loading <b>ZabArduMaze.hex</b>…</p>
+      <table>
+        <tr><td>Move</td><td><kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd></td></tr>
+        <tr><td>Drop bomb (A)</td><td><kbd>A</kbd> or <kbd>Z</kbd></td></tr>
+        <tr><td>Wait / detonate (B)</td><td><kbd>S</kbd>, <kbd>X</kbd> or <kbd>B</kbd>; hold to pause</td></tr>
+        <tr><td>Reset the console</td><td><kbd>F8</kbd></td></tr>
+        <tr><td>Screenshot</td><td><kbd>F2</kbd></td></tr>
+        <tr><td>Load another game</td><td>Drop a file on the screen</td></tr>
+      </table>
+      <p class="note">Click the screen once so it gets the keys and sound can start. Save data (best depth, run count) is kept in this browser.</p>
+      <p class="note">Emulator: <a href="https://github.com/tiberiusbrown/Ardens">Ardens</a> by Peter Brown, MIT licence, built to WebAssembly. Game: <a href="https://github.com/Zabin/ZabArduMaze">Zabin/ZabArduMaze</a>.</p>
+    </section>
+  </div>
+</div>
+
+<script>
+var GAME_HEX = "__GAME_HEX__";
+</script>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const statusEl = $('status');
+  const setStatus = (label, name) => {
+    statusEl.textContent = label + ' ';
+    const b = document.createElement('b');
+    b.textContent = name;
+    statusEl.appendChild(b);
+  };
+
+  const gameBytes = new TextEncoder().encode(GAME_HEX);
+
+  function loadFile(name, bytes) {
+    const ptr = Module._malloc(bytes.length);
+    Module.HEAPU8.set(bytes, ptr);
+    Module.ccall('load_file', 'number', ['string', 'string', 'number', 'number'], ['file', name, ptr, bytes.length]);
+    Module._free(ptr);
+    setStatus('Running', name);
+    $('canvas').focus();
+  }
+  function loadUserFile(f) {
+    if (!f) return;
+    f.arrayBuffer().then(buf => loadFile(f.name, new Uint8Array(buf)),
+                         () => setStatus('Could not read', f.name));
+  }
+
+  window.Module = {
+    canvas: $('canvas'),
+    onRuntimeInitialized() {
+      $('loading').remove();
+      loadFile('ZabArduMaze.hex', gameBytes);
+      requestAnimationFrame(pollLed);
+    }
+  };
+
+  // The RGB LED mirrors the emulated one.
+  function pollLed() {
+    const get = Module._get_led_state;
+    if (typeof get === 'function') {
+      const r = get(2), g = get(3), b = get(4);
+      $('led').style.background = (r | g | b) ? 'rgb(' + r + ',' + g + ',' + b + ')' : '';
+      $('led').style.boxShadow = (r | g | b) ? '0 0 10px rgb(' + r + ',' + g + ',' + b + ')' : '';
+    }
+    requestAnimationFrame(pollLed);
+  }
+
+  // On-screen buttons send the same keys as the keyboard.
+  const KEYCODES = { ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39, KeyA: 65, KeyS: 83 };
+  const KEYNAMES = { KeyA: 'a', KeyS: 's' };
+  function sendKey(type, code) {
+    const ev = new KeyboardEvent(type, { code, key: KEYNAMES[code] || code, keyCode: KEYCODES[code], which: KEYCODES[code], bubbles: true });
+    window.dispatchEvent(ev);
+  }
+  document.querySelectorAll('.btn[data-k]').forEach(btn => {
+    const code = btn.dataset.k;
+    const up = () => { if (btn.classList.contains('on')) { btn.classList.remove('on'); sendKey('keyup', code); } };
+    btn.addEventListener('pointerdown', e => { e.preventDefault(); btn.setPointerCapture(e.pointerId); btn.classList.add('on'); sendKey('keydown', code); });
+    btn.addEventListener('pointerup', up);
+    btn.addEventListener('pointercancel', up);
+    btn.addEventListener('lostpointercapture', up);
+  });
+
+  $('restart').addEventListener('click', () => loadFile('ZabArduMaze.hex', gameBytes));
+  $('pick').addEventListener('click', () => $('file').click());
+  $('file').addEventListener('change', e => loadUserFile(e.target.files[0]));
+  $('canvas').addEventListener('click', () => $('canvas').focus());
+
+  const screen = $('screen');
+  screen.addEventListener('dragover', e => { e.preventDefault(); screen.classList.add('drag'); });
+  screen.addEventListener('dragleave', () => screen.classList.remove('drag'));
+  screen.addEventListener('drop', e => {
+    e.preventDefault();
+    screen.classList.remove('drag');
+    loadUserFile(e.dataTransfer.files[0]);
+  });
+}
+</script>
+<script>
+__ARDENS_JS__
+</script>
+</body>
+</html>

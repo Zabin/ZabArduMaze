@@ -1,0 +1,100 @@
+# ZabArduMaze end to end on the real compiled .hex.
+# Waits are generous where the game is busy on real hardware: the Arduboy2
+# boot logo (~3 s) and floor generation plus EEPROM writes (several frames).
+
+# Boot logo, then the title screen. Arduboy2 lights the LED during boot,
+# so only check that it is off once the title is up.
+mark
+frames 200
+expect-sound                 # title tune (starts when the boot logo ends)
+mark
+frames 30
+expect-not-blank
+expect-led off
+shot zm_title
+expect-eeprom 432 90         # save magic 'Z' written on first boot
+expect-eeprom 433 77         # 'M'
+expect-eeprom 437 0          # runs = 0
+
+# Start a run: intro screen, then play.
+press A
+frames 30
+shot zm_intro
+expect-eeprom 437 1          # runs = 1
+expect-eeprom 448 82         # save point for floor 1 written ('R' at 0x1C0)
+expect-eeprom 452 1          # its depth
+remember
+press A
+frames 10
+expect-changed
+shot zm_play
+
+# Drop a bomb: the LED blinks red and the fuse ticks.
+mark
+press A
+frames 50
+expect-led red
+expect-sound
+shot zm_bomb
+
+# Wait three turns standing on it: it explodes (noise burst) and costs a heart.
+mark
+press B
+press B
+press B
+frames 3
+expect-sound
+shot zm_blast
+
+# Hold B to pause, release to go back.
+hold B 40
+shot zm_pause
+remember
+frames 10
+expect-changed               # released B: back to the map
+
+# Stand on bombs until out of hearts: two more blasts after the first one.
+press A
+press B
+press B
+press B
+press B
+frames 10
+press A
+press B
+press B
+press B
+press B
+frames 60
+expect-eeprom 437 1          # still 1 run: nothing pressed "retry"
+shot zm_dead
+expect-eeprom 435 1          # best depth at 1x = 1
+expect-eeprom 448 0          # dying deletes the save point
+
+# Reset like switching the console off and on: EEPROM survives.
+reset
+frames 200
+expect-eeprom 437 1
+shot zm_title_again
+
+# Save point: start a run, switch off, CONTINUE it, then quit from pause.
+press A
+frames 60
+expect-eeprom 437 2          # runs = 2
+expect-eeprom 448 82
+reset
+frames 200
+shot zm_continue             # title shows CONTINUE D1 1X
+press A
+frames 30
+expect-eeprom 437 2          # continuing doesn't count as a new run
+shot zm_continued
+frames 120
+hold B 40
+hold A+B 5
+frames 10
+expect-eeprom 448 0          # quitting deletes the save point
+shot zm_quit
+
+# The deepest the stack went during all of this.
+expect-stack-free 96

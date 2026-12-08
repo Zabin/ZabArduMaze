@@ -1,0 +1,6 @@
+# Arduboy2's HelloWorld example: checks the emulator boots a real program
+# and draws its text. The hash was recorded from a run checked by eye.
+frames 180
+expect-not-blank
+shot helloworld
+expect-screen-hash d658a4439ed2ab48
