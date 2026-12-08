@@ -258,10 +258,6 @@ Things that were cut or not verified:
   and button timing used for seeding are deterministic there) but changes
   whenever the code does. The hunter script therefore loads seed `6A37`
   through the save's "last seed" (`poke-eeprom`). Real hardware varies.
-- The save point restores the start of the floor, so switching off mid-floor
-  and continuing replays that floor from its start (same layout, enemies
-  and items). Accepted: it can't be avoided without saving every turn, which
-  would wear the EEPROM.
 - The entrance check for sealed pockets is an approximation: it searches for
   an escape from each soft block's blast with the starting fuse and range
   (Wide 1 to 3), not every upgrade combination.

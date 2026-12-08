@@ -58,7 +58,9 @@ Arduboy2 library and runs on an original (non-FX) Arduboy. User-facing docs:
   (two-frame animation, pause map), `feedback.*` (LED, sound, shake, banner),
   `save.*` (9 bytes of EEPROM at `EEPROM_STORAGE_SPACE_START + 0x1A0`,
   absolute 0x1B0; the suspended run, 19 bytes, at 0x1C0, written at every
-  floor start and deleted on death or quit).
+  floor start and deleted on death or quit). Known and accepted for now,
+  not to be documented for players: switching off mid-floor and continuing
+  replays the floor from its start.
 - `sprites.h` is generated: edit the ASCII art in `tools/gen_sprites.py`
   (style rules are at its top), then run `python3 tools/gen_sprites.py`.
 
