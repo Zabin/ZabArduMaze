@@ -6,7 +6,7 @@
 void fbBlast();     // explosion: LED flash, noise burst, flash frame, shake
 void fbHurt();      // player lost HP
 void fbShield();    // shield absorbed a hit
-void fbPickup();    // picked up an upgrade
+void fbPickup(uint8_t type); // picked up an item (Upgrade): jingle and toast
 void fbStairs();    // went down the stairs
 void fbHunterSoon(); // the hunter will arrive soon (30 turns)
 void fbHunter();    // the hunter has arrived
@@ -21,3 +21,7 @@ void fxSeed(uint16_t s);
 int8_t fbShakeY();
 bool fbBlastVisible();        // draw the blast overlay this frame
 bool fbBanner();              // draw the "something stirs" banner this frame
+#define TOAST_FRAMES 80
+uint8_t fbToast(uint8_t& type); // frames left of the pickup toast (0 = none), and its item
+void fbTitle();               // title tune
+void fbDeath();               // death tune

@@ -8,7 +8,8 @@ extern Arduboy2 arduboy;
 static BeepPin1 beep;
 
 static uint8_t flashFrames, shakeFrames, noiseFrames, blastFrames;
-static uint8_t hunterFrames, bannerFrames;
+static uint8_t bannerFrames;
+static uint8_t toastType, toastFrames;
 static uint8_t ledFrames, ledR, ledG, ledB;
 static uint8_t blinkTimer;
 static int8_t shakeX, shakeY;
@@ -18,6 +19,24 @@ static bool inverted;
 // takes a float, so calling it with a value only known at run time pulled
 // about 1 KB of floating-point code into the build.
 static uint16_t hz(uint16_t f) { return (uint16_t)((62500UL + f / 2) / f) - 1; }
+
+// Tunes: notes in flash, played one per fbFrame. N() is hz() at compile
+// time. A note of frames 0 ends the tune; count 0 is a rest.
+struct Note { uint16_t count; uint8_t frames; };
+#define N(f, frames) { (uint16_t)((62500UL + (f) / 2) / (f) - 1), frames }
+#define REST(frames) { 0, frames }
+#define END { 0, 0 }
+static const Note TUNE_TITLE[] PROGMEM = {
+  N(392, 7), N(523, 7), N(659, 7), N(784, 5), REST(4), N(659, 5), N(784, 18), END };
+static const Note TUNE_STAIRS[] PROGMEM = { N(659, 5), N(784, 5), N(1047, 12), END };
+static const Note TUNE_PICKUP[] PROGMEM = { N(880, 4), N(1319, 9), END };
+static const Note TUNE_DEATH[] PROGMEM = {
+  N(392, 12), N(370, 12), N(349, 12), N(330, 30), END };
+static const Note TUNE_HUNTER[] PROGMEM = { N(330, 12), N(247, 12), N(165, 12), END };
+static const Note* tune;
+static uint8_t tuneLeft;
+
+static void playTune(const Note* t) { tune = t; tuneLeft = 0; }
 
 // Random numbers for effects and new run seeds, separate from the map PRNG
 // so effects never change a seeded run. 16-bit xorshift (7, 9, 8), as in
@@ -44,7 +63,9 @@ void fbBegin() { beep.begin(); }
 
 void fbReset() {
   flashFrames = shakeFrames = noiseFrames = blastFrames = ledFrames = blinkTimer = 0;
-  hunterFrames = bannerFrames = 0;
+  bannerFrames = toastFrames = 0;
+  tune = 0;
+  tuneLeft = 0;
   shakeX = shakeY = 0;
   if (inverted) arduboy.invert(false);
   inverted = false;
@@ -68,8 +89,15 @@ void fbHurt() {
 }
 
 void fbShield() { led(0, 0, 255, 12); sound(hz(880), 6); }
-void fbPickup() { led(0, 255, 0, 12); sound(hz(1320), 8); }
-void fbStairs() { led(0, 64, 255, 20); sound(hz(660), 12); }
+void fbPickup(uint8_t type) {
+  led(0, 255, 0, 12);
+  playTune(TUNE_PICKUP);
+  toastType = type;
+  toastFrames = TOAST_FRAMES;
+}
+void fbStairs() { led(0, 64, 255, 20); playTune(TUNE_STAIRS); }
+void fbTitle() { playTune(TUNE_TITLE); }
+void fbDeath() { playTune(TUNE_DEATH); }
 
 // Hunter warning: a low growl and a dim purple pulse.
 void fbHunterSoon() { led(80, 0, 120, 20); sound(hz(110), 20); }
@@ -77,7 +105,7 @@ void fbHunterSoon() { led(80, 0, 120, 20); sound(hz(110), 20); }
 // Hunter arrival: purple LED, a falling three-note moan, a shake, a banner.
 void fbHunter() {
   led(160, 0, 255, 40);
-  hunterFrames = 36;
+  playTune(TUNE_HUNTER);
   bannerFrames = 90;
   if (shakeFrames < 6) shakeFrames = 6;
 }
@@ -86,6 +114,7 @@ int8_t fbShakeX() { return shakeX; }
 int8_t fbShakeY() { return shakeY; }
 bool fbBlastVisible() { return blastFrames; }
 bool fbBanner() { return bannerFrames; }
+uint8_t fbToast(uint8_t& type) { type = toastType; return toastFrames; }
 
 void fbFrame(bool playing) {
   beep.timer();
@@ -109,12 +138,22 @@ void fbFrame(bool playing) {
 
   if (blastFrames) blastFrames--;
   if (bannerFrames) bannerFrames--;
+  if (toastFrames) toastFrames--;
 
-  // Hunter moan: three falling notes, 12 frames each.
-  if (hunterFrames) {
-    if (hunterFrames % 12 == 0 && !noiseFrames)
-      sound(hz(hunterFrames == 36 ? 330 : hunterFrames == 24 ? 247 : 165), 11);
-    hunterFrames--;
+  // Tune: start the next note when the last one is over. An explosion's
+  // noise burst takes the speaker; the tune keeps time silently under it.
+  if (tune) {
+    if (!tuneLeft) {
+      tuneLeft = pgm_read_byte(&tune->frames);
+      if (!tuneLeft) {
+        tune = 0;
+      } else {
+        uint16_t c = pgm_read_word(&tune->count);
+        if (c && !noiseFrames) sound(c, tuneLeft - 1);
+        tune++;
+      }
+    }
+    if (tuneLeft) tuneLeft--;
   }
 
   // Noise burst: a new random low pitch every frame.

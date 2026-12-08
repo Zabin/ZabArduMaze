@@ -4,7 +4,9 @@
 
 # Boot logo, then the title screen. Arduboy2 lights the LED during boot,
 # so only check that it is off once the title is up.
+mark
 frames 200
+expect-sound                 # title tune (starts when the boot logo ends)
 mark
 frames 30
 expect-not-blank

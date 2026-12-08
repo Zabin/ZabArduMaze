@@ -236,8 +236,8 @@ static uint8_t movePlayer(uint8_t dir) {
   uint8_t it = itemAt(nx, ny);
   if (it != NONE) {
     applyUpgrade(items[it].type);
+    fbPickup(items[it].type);
     items[it].type = U_NONE;
-    fbPickup();
   }
   if (nx == game.floor.stairsX && ny == game.floor.stairsY) return TURN_DESCEND;
   return TURN_DONE;

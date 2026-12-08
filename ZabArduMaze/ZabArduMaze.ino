@@ -29,6 +29,7 @@ static bool newBest;
 // state polled at the start of the frame, so an A that went down mid-frame
 // quits the pause and then counts as a fresh press on the title.
 static bool titleWait;
+static uint16_t mapSeed;           // seed of the floor behind the title (0 = redraw)
 
 #define HOLD_PAUSE 30
 
@@ -108,6 +109,7 @@ static void handleTurn(uint8_t result) {
     runSaveClear();
     recordDepth();
     fbReset();
+    fbDeath();
     arduboy.setRGBled(255, 0, 0);
     timer = 0;
     state = ST_DEAD;
@@ -142,15 +144,20 @@ static void updateTitle() {
   if (titleWait && !arduboy.buttonsState()) titleWait = false;
   uint8_t saved = runSaveDepth();
   if (!titleWait) titleInput(saved);
+  if (state != ST_TITLE) return;   // a run started
 
-  arduboy.setTextSize(2);
-  arduboy.setCursor(16, 0);
-  arduboy.print(F("BOMBMAZE"));
-  arduboy.setTextSize(1);
+  // Behind the menu: the first floor of the seed shown, so changing the
+  // seed changes the maze. Generation takes a few frames.
+  if (mapSeed != seed) {
+    mapSeed = seed;
+    generateFloor(floorSeed(seed, 1), 1, game.floor);
+  }
+  drawTitleBackdrop();
+  drawLogo();
 
-  arduboy.setCursor(0, 20 + menu * 9);
+  arduboy.setCursor(0, 26 + menu * 8);
   arduboy.print('>');
-  arduboy.setCursor(8, 20);
+  arduboy.setCursor(8, 26);
   if (saved) {
     arduboy.print(F("CONTINUE D"));
     arduboy.print(saved);
@@ -159,15 +166,15 @@ static void updateTitle() {
   } else {
     arduboy.print(F("START"));
   }
-  arduboy.setCursor(8, 29);
+  arduboy.setCursor(8, 34);
   arduboy.print(F("MODE  "));
   printMode(difficulty);
   arduboy.print(F("  BEST "));
   arduboy.print(save.best[difficulty]);
-  arduboy.setCursor(8, 38);
+  arduboy.setCursor(8, 42);
   arduboy.print(F("SEED  "));
   printHex4(seed);
-  arduboy.setCursor(8, 47);
+  arduboy.setCursor(8, 50);
   arduboy.print(F("SOUND "));
   arduboy.print(arduboy.audio.enabled() ? F("ON") : F("OFF"));
 
@@ -232,6 +239,7 @@ static void updatePause() {
     fbReset();
     state = ST_TITLE;
     titleWait = true;
+    mapSeed = 0;
     return;
   }
   if (arduboy.justReleased(B_BUTTON)) {
@@ -265,6 +273,7 @@ static void updateDead() {
     seed = randomSeed16();
     state = ST_TITLE;
     titleWait = true;
+    mapSeed = 0;
   } else if (arduboy.justPressed(B_BUTTON)) {
     startRun();   // same seed again
   }
@@ -279,6 +288,7 @@ void setup() {
   fxSeed((uint16_t)arduboy.generateRandomSeed());
   saveLoad();
   seed = randomSeed16();
+  fbTitle();
 }
 
 void loop() {

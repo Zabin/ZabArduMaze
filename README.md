@@ -18,6 +18,11 @@ speaker ticks while a bomb is burning, faster as it gets close.
 
 **Modes:** FREE (no enemies), 1X (normal), 2X (hard: more enemies, sooner, faster).
 
+**Title screen:** behind the menu, the first floor of the seed shown pans by
+(change the seed and the maze changes). Jingles play on the title, going
+down the stairs, picking something up and dying; the hunter has its own
+moan. A box at the top names what you just picked up and its new level.
+
 **Save point:** the run is saved each time you reach a new floor. Switch off
 whenever you like; the title then shows CONTINUE (with the depth and mode):
 A resumes at the start of that floor with the HP, shield and upgrades you
@@ -235,9 +240,9 @@ and checks it in headless Chromium. Open the file to play; drop any other
 Arduboy `.hex` on the screen to run it instead.
 
 ### Measured on the AVR build
-- Flash 22 854 B of 28 672 B (the last 4 KB is the bootloader); the image ends
-  at 0x5946.
-- RAM 2 162 B of 2 560 B for data and bss. Lowest stack seen: 254 B above the
+- Flash 24 318 B of 28 672 B (the last 4 KB is the bootloader); the image ends
+  at 0x5EFE.
+- RAM 2 168 B of 2 560 B for data and bss. Lowest stack seen: 248 B above the
   data. All memory is static: no heap, no recursion (bomb chains use a queue),
   so deeper floors don't use more stack.
 - The Arduboy2 boot logo takes about 3 s, during which buttons are ignored.
@@ -258,6 +263,8 @@ Things that were cut or not verified:
   and button timing used for seeding are deterministic there) but changes
   whenever the code does. The hunter script therefore loads seed `6A37`
   through the save's "last seed" (`poke-eeprom`). Real hardware varies.
+- Changing the seed on the title regenerates the maze behind the menu, which
+  takes a few frames each time, so the menu briefly stalls.
 - The entrance check for sealed pockets is an approximation: it searches for
   an escape from each soft block's blast with the starting fuse and range
   (Wide 1 to 3), not every upgrade combination.

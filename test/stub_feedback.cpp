@@ -5,7 +5,7 @@ int fbHunterSoons, fbHunters;
 void fbBlast() { fbBlasts++; }
 void fbHurt() { fbHurts++; }
 void fbShield() { fbShields++; }
-void fbPickup() { fbPickups++; }
+void fbPickup(uint8_t) { fbPickups++; }
 void fbStairs() { fbStairsCount++; }
 void fbHunterSoon() { fbHunterSoons++; }
 void fbHunter() { fbHunters++; }

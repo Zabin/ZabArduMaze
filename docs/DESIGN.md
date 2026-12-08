@@ -127,3 +127,19 @@ Map 240 B + visited 120 B + scent/scratch 240 B + enemies 48 B + bombs ~32 B + p
   Found while testing this: `pressed()` reads the pins live but
   `justPressed()` uses the state polled at frame start, so an A that went
   down mid-frame quit the pause and then started a new run on the title.
+
+## Polish round (title, toasts, jingles)
+- **Logo:** 128×24 bitmap (`tools/gen_logo.py` → `logo.h`, 384 B): hollow
+  letters like maze corridors, a bomb for the O, a spark flickering on the
+  fuse. Drawn on a black band: the backdrop inside the hollow letters was
+  too busy, and a 1-pixel halo didn't fix it.
+- **Title backdrop:** the title seed's first floor, generated when the seed
+  changes, drawn with the dim wall sprites and panning in a slow
+  Lissajous path, with a bat flapping across. Menu rows moved to 8 px
+  spacing below the logo.
+- **Pickup toast:** a boxed name and new level (`fbToast`, 80 frames) that
+  slides down from the top of the map.
+- **Jingles:** `Note` lists in flash with a one-pointer player in
+  `fbFrame()`; the hunter's moan moved onto it. An explosion's noise burst
+  silences a tune but it keeps time.
+- Cost: about 1.5 KB flash (logo 384 B), 6 B RAM.

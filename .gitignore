@@ -1,2 +1,5 @@
 build/
 __pycache__/
+
+# Emulator screenshots from runs without --shots
+/*.png

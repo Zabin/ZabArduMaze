@@ -151,6 +151,12 @@ int main() {
   frame(0);
   if (state != ST_PLAY) { printf("FAIL: release B did not resume\n"); return 1; }
 
+  // Pickup toast (as if a Wide item was picked up).
+  applyUpgrade(U_WIDE);
+  fbPickup(U_WIDE);
+  for (int i = 0; i < 12; i++) frame(0);
+  screenshot("toast");
+
   // Save point: written at the floor start; survives until quit.
   if (runSaveDepth() != game.depth) { printf("FAIL: no save point for this floor\n"); return 1; }
 

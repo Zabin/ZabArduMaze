@@ -10,6 +10,8 @@
 #define F(s) (s)
 #define WHITE 1
 #define BLACK 0
+#define WIDTH 128
+#define HEIGHT 64
 #define LEFT_BUTTON  0x20
 #define RIGHT_BUTTON 0x40
 #define UP_BUTTON    0x80

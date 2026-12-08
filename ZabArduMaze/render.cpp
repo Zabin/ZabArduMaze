@@ -4,6 +4,7 @@
 #include "world.h"
 #include "feedback.h"
 #include "sprites.h"
+#include "logo.h"
 
 extern Arduboy2 arduboy;
 
@@ -25,6 +26,8 @@ static void entity(int8_t x, int8_t y, const uint8_t* bmp) {
 static bool altFrame(uint8_t x, uint8_t y) {
   return ((arduboy.frameCount >> 4) + x + y) & 1;
 }
+
+static void printUpgradeName(uint8_t u);
 
 void printHex4(uint16_t v) {
   for (int8_t s = 12; s >= 0; s -= 4) {
@@ -129,6 +132,22 @@ void drawGame() {
 
   drawHud();
 
+  // Pickup toast: slides down from the top, says what you got, slides away.
+  uint8_t type, t = fbToast(type);
+  if (t) {
+    int8_t y = 1;
+    if (t > TOAST_FRAMES - 6) y -= (t - (TOAST_FRAMES - 6)) * 2;
+    else if (t < 6) y -= (6 - t) * 2;
+    arduboy.fillRect(30, y, 68, 11, BLACK);
+    arduboy.drawRect(30, y, 68, 11, WHITE);
+    arduboy.setCursor(34, y + 2);
+    printUpgradeName(type);
+    if (type < U_HEAL || type == U_SHIELD) {
+      arduboy.print(' ');
+      arduboy.print(type == U_SHIELD ? player.shield : player.upg[type]);
+    }
+  }
+
   if (fbBanner()) {
     arduboy.fillRect(16, 20, 96, 15, BLACK);
     arduboy.drawRect(16, 20, 96, 15, WHITE);
@@ -146,6 +165,9 @@ static void printUpgradeName(uint8_t u) {
     case U_CLUSTER: arduboy.print(F("CLUSTER")); break;
     case U_REMOTE:  arduboy.print(F("REMOTE")); break;
     case U_KICK:    arduboy.print(F("KICK")); break;
+    case U_HEAL:    arduboy.print(F("HEART +1")); break;
+    case U_SHIELD:  arduboy.print(F("SHIELD")); break;
+    case U_TORCH:   arduboy.print(F("TORCH")); break;
   }
 }
 
@@ -222,4 +244,57 @@ void drawPause(bool map) {
   }
   arduboy.setCursor(0, 56);
   arduboy.print(F("B:BACK A+B:QUIT \x19MAP"));   // \x19: down arrow
+}
+
+// ---------------------------------------------------------------- title
+
+// 0..n..0 as t goes 0..2n: for the backdrop's back-and-forth pan.
+static uint16_t triangle(uint16_t t, uint16_t n) {
+  t %= 2 * n;
+  return t < n ? t : 2 * n - t;
+}
+
+// Title backdrop: the current map (the title seed's first floor), drawn dim,
+// panning slowly, with a bat flapping across. Menu text has a black
+// background, so it stays readable over it.
+void drawTitleBackdrop() {
+  uint16_t f = arduboy.frameCount;
+  uint16_t px = triangle(f / 3, MAP_W * 8 - WIDTH);
+  uint16_t py = triangle(f / 4, MAP_H * 8 - HEIGHT);
+  uint8_t mx = px >> 3, my = py >> 3;
+  for (uint8_t ty = 0; ty <= HEIGHT / 8; ty++) {
+    for (uint8_t tx = 0; tx <= WIDTH / 8; tx++) {
+      uint8_t x = mx + tx, y = my + ty;
+      if (x >= MAP_W || y >= MAP_H) continue;
+      int16_t sx = tx * 8 - (px & 7), sy = ty * 8 - (py & 7);
+      uint8_t t = getTile(x, y);
+      if (t == T_HARD) arduboy.drawBitmap(sx, sy, SPR_WALL_DIM, 8, 8, WHITE);
+      else if (t == T_SOFT) arduboy.drawBitmap(sx, sy, SPR_SOFT_DIM, 8, 8, WHITE);
+    }
+  }
+  int16_t bx = (int16_t)((f / 2) % 176) - 24;
+  int8_t by = 28 + (int8_t)triangle(f / 3, 24);
+  arduboy.fillRect(bx, by, 8, 8, BLACK);
+  arduboy.drawBitmap(bx, by, (f & 8) ? SPR_WANDERER_2 : SPR_WANDERER, 8, 8, WHITE);
+}
+
+// The logo on a black band (the backdrop showing inside the hollow letters
+// was too busy; a 1-pixel halo didn't fix that), and a spark flickering on
+// the end of the bomb's fuse.
+void drawLogo() {
+  arduboy.fillRect(0, 0, LOGO_W, LOGO_H + 1, BLACK);
+  arduboy.drawBitmap(0, 0, LOGO, LOGO_W, LOGO_H, WHITE);
+  // Spark: a plus and an x, alternating every 4 frames.
+  uint8_t sx = LOGO_SPARK_X, sy = LOGO_SPARK_Y;
+  if (arduboy.frameCount & 4) {
+    arduboy.drawPixel(sx, sy - 1, WHITE);
+    arduboy.drawPixel(sx - 1, sy, WHITE);
+    arduboy.drawPixel(sx + 1, sy, WHITE);
+    arduboy.drawPixel(sx, sy + 1, WHITE);
+  } else {
+    arduboy.drawPixel(sx, sy, WHITE);
+    arduboy.drawPixel(sx + 1, sy - 1, WHITE);
+    arduboy.drawPixel(sx + 1, sy + 1, WHITE);
+    arduboy.drawPixel(sx + 2, sy, WHITE);
+  }
 }
