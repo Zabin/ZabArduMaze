@@ -171,3 +171,13 @@ Next recommendations:
    slightly larger share of deaths, because other causes fell.
 4. The free-play stuck runs left (2 in 5 000) and the 1X/2X "stuck" runs
    are the bot hitting its turn cap with the hunter out, not sealed floors.
+
+## Check on the current build (Dec 22 2026)
+
+The whole `tools/mc_run.sh` set again on `main` at `d536ccb` (after the
+review and refactor, PR #3), 2 000 runs per bot and mode: the player bot
+reaches median depth 7 (p90 19) at 1X and 4 (p90 7) at 2X, the hunter
+comes on 7% and 25% of floors, and 0 of 800 000 floors are stuck or
+unreachable, the same as round 2. Wide (+3.8) is still over the +3
+target, and Bombs, Kick and Torch still measure flat. Charts and every
+table: [playtest/README.md](playtest/README.md).

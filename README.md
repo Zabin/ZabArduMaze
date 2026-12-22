@@ -5,6 +5,23 @@ A turn-based, seeded, procedurally generated maze roguelike with Bomberman-style
 bombs. Go as deep as you can. Each floor is a new maze generated from the run
 seed, so the same seed always gives the same floors.
 
+![Title, the first floor, a blast, an upgrade picked up, the pause screen and death](docs/img/screens.png)
+
+(Screens from the desktop test build, `make -C test sim`, whose font is a
+little different from the Arduboy's.)
+
+## Playtest results
+Bots play thousands of seeded runs through the real game code. The
+[playtest dashboard](docs/playtest/README.md) has the charts and numbers:
+how deep each bot gets in each mode, what kills you at each depth, the
+hunter, what each upgrade is worth and floor generation at scale; the full
+tables are in [docs/playtest/report.md](docs/playtest/report.md) and the
+findings and the changes made because of them in
+[docs/PLAYTEST.md](docs/PLAYTEST.md). On the current build the player bot
+reaches median depth 7 at 1X and 4 at 2X.
+
+![Share of runs still going at each depth](docs/playtest/survival.png)
+
 ## Play
 | Button | Action |
 |---|---|
@@ -189,7 +206,8 @@ test/mc --replay SEED --diff 1 --bot player
 prints every turn and the map where the run ended. Bots aren't people: treat
 the player bot as a reference point for comparing changes, not as how
 players will do. `tools/mc_dashboard.py` turns the report into the data files
-of the results dashboard.
+of the results dashboard, and `tools/playtest_page.py build/mc` (needs
+matplotlib) rewrites the dashboard page in `docs/playtest/`.
 
 Latest full batch (round 2 build: sealed pockets, scaled hunter timer, heart
 drops, tough enemies; 5 000 runs per bot and mode; details and
