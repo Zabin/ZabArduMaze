@@ -53,8 +53,7 @@ extern Bomb bombs[MAX_BOMBS];
 extern Enemy enemies[MAX_ENEMIES];
 extern Item items[MAX_ITEMS];
 
-// Upgrade caps (max level) by Upgrade index.
-extern const uint8_t UPGRADE_MAX[U_COUNT];
+uint8_t upgradeMax(uint8_t type);     // level cap of an Upgrade
 
 // ---------------------------------------------------------------- world.cpp
 void worldNewRun(uint16_t seed, uint8_t difficulty);
@@ -63,7 +62,10 @@ uint8_t worldPlayerAction(uint8_t action);
 uint8_t lightRadius();
 bool isVisible(uint8_t x, uint8_t y);
 void damagePlayer(uint8_t source);   // source: EnemyType or HitSource
+bool playerAt(uint8_t x, uint8_t y);
 uint8_t itemAt(uint8_t x, uint8_t y);
+// Floor with no bomb or enemy on it. Ignores the player.
+bool walkable(int8_t x, int8_t y);
 void applyUpgrade(uint8_t type);
 // Trail age of a tile: 0 = newest, NONE = not on the trail.
 uint8_t trailAge(uint8_t x, uint8_t y);

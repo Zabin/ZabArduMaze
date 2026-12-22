@@ -14,6 +14,10 @@ uint8_t getTile(uint8_t x, uint8_t y);
 void setTile(uint8_t x, uint8_t y, uint8_t t);
 bool inMap(int8_t x, int8_t y);
 bool isBorder(uint8_t x, uint8_t y);
+bool isFloor(int8_t x, int8_t y);   // on the map, and neither wall nor soft block
+
+uint8_t absDiff(uint8_t a, uint8_t b);
+uint8_t distance(uint8_t ax, uint8_t ay, uint8_t bx, uint8_t by);   // in steps, ignoring walls
 
 bool getSeen(uint8_t x, uint8_t y);
 void setSeen(uint8_t x, uint8_t y);
@@ -21,6 +25,11 @@ void setSeen(uint8_t x, uint8_t y);
 // 1 bit per tile helpers over any bitmap of at least 121 bytes.
 bool bitsGet(const uint8_t* bits, uint16_t i);
 void bitsSet(uint8_t* bits, uint16_t i);
+
+// Steps a 16-bit xorshift generator (7, 9, 8): full period of 65535. The
+// state must not be 0. Shared by the map PRNG below and the effects one in
+// feedback.cpp, which keep separate states.
+uint16_t xorshift(uint16_t& state);
 
 void rngSeed(uint16_t s);
 uint16_t rngNext();

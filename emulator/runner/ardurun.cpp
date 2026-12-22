@@ -29,6 +29,8 @@
 //   expect-unchanged         screen equals the remembered one
 //   expect-stack-free N      lowest SP so far leaves >= N bytes above the end
 //                            of .data/.bss (found by Ardens, or --data-end)
+//   expect-cpu-below N       no frame since the last mark used N% or more of
+//                            its time slot (100% = dropped below 60 fps)
 //   reset                    reset the CPU (EEPROM is kept, like hardware)
 //
 // Exit status 0 when every expect passes, 1 on a failed expect, 2 on errors.
@@ -63,6 +65,7 @@ struct Runner {
   uint64_t lastFrameHash = 0;
   int16_t lastSample = 0;
   uint32_t minSp = 0xFFFF;
+  size_t cpuMark = 0;          // frame_cpu_usage entries at the last mark
   uint64_t remembered = 0;     // screen hash saved by "remember"
 
   bool load(const char* path) {
@@ -73,6 +76,7 @@ struct Runner {
     ab->peripherals.display.enable_filter = false;   // crisp pixels for tests
     ab->core_state.cpu.enabled_autobreaks = 0;
     ab->debugger_state.allow_nonstep_breakpoints = false;
+    ab->profiler_state.frame_bytes_total = 1024;     // CPU use per screen the game draws
     // Ardens finds the end of .data/.bss in the program; --data-end overrides.
     if (!dataEnd) dataEnd = ab->core_state.cpu.stack_check;
     return true;
@@ -208,6 +212,7 @@ static int runScript(Runner& r, std::istream& in) {
       r.seenRed = r.seenGreen = r.seenBlue = r.seenSound = false;
       r.soundEdges = 0;
       r.screenMoves = 0;
+      r.cpuMark = r.ab->profiler_state.frame_cpu_usage.size();
     } else if (cmd == "expect-not-blank") {
       r.check(!r.blank(), lineNo, "screen not blank");
     } else if (cmd == "expect-blank") {
@@ -255,6 +260,20 @@ static int runScript(Runner& r, std::istream& in) {
       char buf[96];
       snprintf(buf, sizeof(buf), "stack free >= %d bytes (lowest SP 0x%X, %d free)", n, r.minSp, freeBytes);
       r.check(freeBytes >= n, lineNo, buf);
+    } else if (cmd == "expect-cpu-below") {
+      double limit = 0; ss >> limit;
+      auto& use = r.ab->profiler_state.frame_cpu_usage;
+      float top = 0;
+      double sum = 0;
+      for (size_t i = r.cpuMark; i < use.size(); i++) {
+        top = std::max(top, use[i]);
+        sum += use[i];
+      }
+      size_t n = use.size() > r.cpuMark ? use.size() - r.cpuMark : 0;
+      char buf[128];
+      snprintf(buf, sizeof(buf), "CPU < %.0f%% (busiest frame %.1f%%, average %.1f%% of %zu)",
+               limit, top * 100, n ? sum / n * 100 : 0.0, n);
+      r.check(n && top * 100 < limit, lineNo, buf);
     } else if (cmd == "poke-eeprom") {
       std::string a, v;
       ss >> a >> v;

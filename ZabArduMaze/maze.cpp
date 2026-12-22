@@ -31,6 +31,14 @@ bool isBorder(uint8_t x, uint8_t y) {
   return x == 0 || y == 0 || x == MAP_W - 1 || y == MAP_H - 1;
 }
 
+bool isFloor(int8_t x, int8_t y) { return inMap(x, y) && getTile(x, y) == T_FLOOR; }
+
+uint8_t absDiff(uint8_t a, uint8_t b) { return a > b ? a - b : b - a; }
+
+uint8_t distance(uint8_t ax, uint8_t ay, uint8_t bx, uint8_t by) {
+  return absDiff(ax, bx) + absDiff(ay, by);
+}
+
 bool bitsGet(const uint8_t* bits, uint16_t i) { return bits[i >> 3] & (1 << (i & 7)); }
 void bitsSet(uint8_t* bits, uint16_t i) { bits[i >> 3] |= (1 << (i & 7)); }
 
@@ -41,13 +49,15 @@ void setSeen(uint8_t x, uint8_t y) { bitsSet(seenBits, (uint16_t)y * MAP_W + x);
 
 void rngSeed(uint16_t s) { rngState = s ? s : 0xACE1; }
 
-uint16_t rngNext() {
-  // 16-bit xorshift (7, 9, 8): full period of 65535.
-  rngState ^= rngState << 7;
-  rngState ^= rngState >> 9;
-  rngState ^= rngState << 8;
-  return rngState;
+uint16_t xorshift(uint16_t& state) {
+  uint16_t s = state;
+  s ^= s << 7;
+  s ^= s >> 9;
+  s ^= s << 8;
+  return state = s;
 }
+
+uint16_t rngNext() { return xorshift(rngState); }
 
 uint8_t rngRange(uint8_t n) { return n ? rngNext() % n : 0; }
 
@@ -62,13 +72,10 @@ static inline uint8_t cellX(uint8_t c) { return c % CELLS_W; }
 static inline uint8_t cellY(uint8_t c) { return c / CELLS_W; }
 static inline uint8_t tileOf(uint8_t cellCoord) { return cellCoord * 2 + 1; }
 
-static bool isOpen(uint8_t t) { return t == T_FLOOR; }
-
 uint8_t openNeighbours(uint8_t x, uint8_t y) {
   uint8_t n = 0;
   for (uint8_t d = 0; d < 4; d++) {
-    int8_t nx = x + DX[d], ny = y + DY[d];
-    if (inMap(nx, ny) && isOpen(getTile(nx, ny))) n++;
+    if (isFloor(x + DX[d], y + DY[d])) n++;
   }
   return n;
 }
@@ -143,10 +150,6 @@ static void rooms() {
   }
 }
 
-static uint8_t manhattan(uint8_t ax, uint8_t ay, uint8_t bx, uint8_t by) {
-  return (ax > bx ? ax - bx : bx - ax) + (ay > by ? ay - by : by - ay);
-}
-
 // Sprinkle breakable blocks. Soft blocks never trap the player: the player
 // always has at least one bomb.
 static void decorate(uint8_t mod, uint8_t sx, uint8_t sy) {
@@ -155,7 +158,7 @@ static void decorate(uint8_t mod, uint8_t sx, uint8_t sy) {
   for (uint8_t y = 1; y < MAP_H - 1; y++) {
     for (uint8_t x = 1; x < MAP_W - 1; x++) {
       uint8_t t = getTile(x, y);
-      bool nearStart = manhattan(x, y, sx, sy) <= 2;
+      bool nearStart = distance(x, y, sx, sy) <= 2;
       bool between = (x & 1) != (y & 1);   // wall segment between two cells
       if (t == T_HARD && between && rngRange(100) < wallPct) {
         setTile(x, y, T_SOFT);
@@ -167,7 +170,7 @@ static void decorate(uint8_t mod, uint8_t sx, uint8_t sy) {
   // The start area must be clear so the first bomb can be escaped.
   for (uint8_t y = 1; y < MAP_H - 1; y++)
     for (uint8_t x = 1; x < MAP_W - 1; x++)
-      if (manhattan(x, y, sx, sy) <= 2 && getTile(x, y) == T_SOFT) setTile(x, y, T_FLOOR);
+      if (distance(x, y, sx, sy) <= 2 && getTile(x, y) == T_SOFT) setTile(x, y, T_FLOOR);
 }
 
 // ---------------------------------------------------------------- sealed pockets
@@ -185,29 +188,29 @@ static bool openTile(uint8_t x, uint8_t y) {
 }
 
 // Marks in seenBits the floor reachable from the start without bombing.
-// BFS with a ring queue of tile indices in scratch (120 entries: a maze's
-// frontier is far smaller; if it ever fills, the rest stays unmarked, which
-// only makes the check less strict there).
+// BFS with a ring queue of tiles in scratch: x in the first half, y in the
+// second, 120 entries. A maze's frontier is far smaller; if it ever fills,
+// the rest stays unmarked, which only makes the check less strict there.
 static void markEntranceArea(uint8_t sx, uint8_t sy) {
-  uint16_t* q = (uint16_t*)scratch;
   const uint8_t QN = sizeof(scratch) / 2;
+  uint8_t* qx = scratch;
+  uint8_t* qy = scratch + QN;
+  uint8_t head = 0, len = 1;
   memset(seenBits, 0, sizeof(seenBits));
-  uint8_t head = 0, len = 0;
-  uint16_t s = (uint16_t)sy * MAP_W + sx;
-  q[0] = s;
-  len = 1;
-  bitsSet(seenBits, s);
+  qx[0] = sx;
+  qy[0] = sy;
+  setSeen(sx, sy);
   while (len) {
-    uint16_t i = q[head];
+    uint8_t x = qx[head], y = qy[head];
     head = (head + 1) % QN;
     len--;
-    uint8_t x = i % MAP_W, y = i / MAP_W;
     for (uint8_t d = 0; d < 4; d++) {
       uint8_t nx = x + DX[d], ny = y + DY[d];
-      uint16_t n = (uint16_t)ny * MAP_W + nx;
-      if (getTile(nx, ny) != T_FLOOR || bitsGet(seenBits, n) || len == QN) continue;
-      bitsSet(seenBits, n);
-      q[(head + len) % QN] = n;
+      if (getTile(nx, ny) != T_FLOOR || getSeen(nx, ny) || len == QN) continue;
+      setSeen(nx, ny);
+      uint8_t tail = (head + len) % QN;
+      qx[tail] = nx;
+      qy[tail] = ny;
       len++;
     }
   }
@@ -279,12 +282,10 @@ static void openSealedPockets(uint8_t sx, uint8_t sy) {
         for (uint8_t d = 0; d < 4; d++) {
           uint8_t tx = x + DX[d], ty = y + DY[d];
           if (getTile(tx, ty) != T_FLOOR) continue;
-          strict = bitsGet(seenBits, (uint16_t)ty * MAP_W + tx);
+          strict = getSeen(tx, ty);
           bool ok = true;
-          for (uint8_t w = 1; w <= 3 && ok; w++) {
-            uint8_t fuse = FUSE_BASE + (w > WIDE_FUSE_FREE ? w - WIDE_FUSE_FREE : 0);
-            ok = canOutrun(tx, ty, 1 + w, 2, fuse);
-          }
+          for (uint8_t w = 1; w <= 3 && ok; w++)
+            ok = canOutrun(tx, ty, 1 + w, 2, FUSE_BASE + wideFuseBonus(w));
           if (!ok) { setTile(x, y, T_FLOOR); changed = true; break; }
         }
       }

@@ -11,6 +11,7 @@ mark
 frames 30
 expect-not-blank
 expect-led off
+expect-cpu-below 90          # the title keeps up with 60 fps
 shot zm_title
 expect-eeprom 432 90         # save magic 'Z' written on first boot
 expect-eeprom 433 77         # 'M'
@@ -35,6 +36,7 @@ press A
 frames 50
 expect-led red
 expect-sound
+expect-cpu-below 80
 shot zm_bomb
 
 # Wait three turns standing on it: it explodes (noise burst) and costs a heart.
@@ -44,10 +46,15 @@ press B
 press B
 frames 3
 expect-sound
+expect-led red               # being hurt shows red, over the explosion's orange
+expect-cpu-below 95
 shot zm_blast
 
 # Hold B to pause, release to go back.
 hold B 40
+mark
+hold B 20
+expect-cpu-below 80
 shot zm_pause
 remember
 frames 10

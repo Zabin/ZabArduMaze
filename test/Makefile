@@ -16,7 +16,7 @@ clean:
 # Runs the whole sketch against the Arduboy2 mock and saves screenshots.
 ARDUBOY_SRC = ../ZabArduMaze/maze.cpp ../ZabArduMaze/world.cpp ../ZabArduMaze/bombs.cpp \
       ../ZabArduMaze/enemies.cpp ../ZabArduMaze/feedback.cpp ../ZabArduMaze/render.cpp \
-      ../ZabArduMaze/save.cpp sim.cpp
+      ../ZabArduMaze/save.cpp ../ZabArduMaze/screen.cpp sim.cpp
 
 sim_bin: $(ARDUBOY_SRC) ../ZabArduMaze/*.h ../ZabArduMaze/*.ino mock/*.h
 	$(CXX) $(CXXFLAGS) -Imock $(ARDUBOY_SRC) -o $@

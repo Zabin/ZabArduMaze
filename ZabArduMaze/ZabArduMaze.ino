@@ -5,28 +5,35 @@
 //              if you have the kick upgrade.
 //   A          drop a bomb
 //   B (tap)    wait a turn, or detonate with the remote upgrade
-//   B (hold)   pause: shows seed and upgrades. A+B there quits the run.
+//   B (hold)   pause: shows seed and upgrades, DOWN switches to the floor
+//              map. A+B there quits the run.
+// Every floor start is saved, so a run can be continued from the title.
 #include <Arduboy2.h>
+#include "screen.h"
 #include "world.h"
 #include "render.h"
 #include "feedback.h"
 #include "save.h"
 
-Arduboy2 arduboy;
+Screen arduboy;
 
 enum State : uint8_t { ST_TITLE, ST_INTRO, ST_PLAY, ST_PAUSE, ST_DEAD };
+enum MenuRow : uint8_t { ROW_START, ROW_MODE, ROW_SEED, ROW_SOUND };
 
 static uint8_t state = ST_TITLE;
-static uint8_t menu;               // title menu row
+static uint8_t menu;               // title MenuRow
 static uint16_t seed;
 static uint8_t difficulty = 1;
-static uint8_t timer;              // intro timer
+static uint8_t timer;              // frames on the intro or death screen
 static uint8_t repeatTimer;        // held-direction repeat
 static uint8_t bHeld;              // frames B has been held
 static bool newBest;
+static bool pauseMap;              // pause shows the map page
 static uint16_t mapSeed;           // seed of the floor behind the title (0 = redraw)
 
-#define HOLD_PAUSE 30
+#define HOLD_PAUSE 30     // frames of holding B that open the pause screen
+#define REPEAT_FIRST 14   // frames until a held direction repeats
+#define REPEAT_NEXT 7     // and between repeats after that
 
 static uint16_t randomSeed16() {
   fxSeed(arduboy.frameCount);   // when the button was pressed adds entropy
@@ -43,38 +50,45 @@ static bool held(uint8_t button) { return arduboy.currentButtonState & button; }
 
 // Returns a direction on press, then repeats while held. NONE otherwise.
 static uint8_t readDirection() {
-  static const uint8_t BTN[4] = { UP_BUTTON, RIGHT_BUTTON, DOWN_BUTTON, LEFT_BUTTON };
+  static const uint8_t BTN[4] PROGMEM = { UP_BUTTON, RIGHT_BUTTON, DOWN_BUTTON, LEFT_BUTTON };
+  uint8_t down = NONE;
   for (uint8_t d = 0; d < 4; d++) {
-    if (arduboy.justPressed(BTN[d])) {
-      repeatTimer = 14;
+    uint8_t button = pgm_read_byte(&BTN[d]);
+    if (arduboy.justPressed(button)) {
+      repeatTimer = REPEAT_FIRST;
       return d;
     }
+    if (down == NONE && held(button)) down = d;
   }
-  for (uint8_t d = 0; d < 4; d++) {
-    if (held(BTN[d])) {
-      if (--repeatTimer == 0) {
-        repeatTimer = 7;
-        return d;
-      }
-      return NONE;
-    }
-  }
-  return NONE;
+  if (down == NONE || --repeatTimer) return NONE;
+  repeatTimer = REPEAT_NEXT;
+  return down;
 }
 
 // ---------------------------------------------------------------- flow
+
+// Shows the title. Its backdrop is redrawn, as playing overwrote the map.
+static void enterTitle() {
+  mapSeed = 0;
+  state = ST_TITLE;
+}
+
+// Builds game.depth's floor and shows its intro.
+static void enterFloor() {
+  worldNewFloor();
+  runSaveWrite();
+  timer = 0;
+  state = ST_INTRO;
+}
 
 static void startRun() {
   save.lastSeed = seed;
   save.runs++;
   saveWrite();
   worldNewRun(seed, difficulty);
-  worldNewFloor();
-  runSaveWrite();
-  fbReset();
   newBest = false;
-  timer = 0;
-  state = ST_INTRO;
+  fbReset();
+  enterFloor();
 }
 
 // CONTINUE: restart the suspended run at the floor it was saved on.
@@ -82,11 +96,9 @@ static void continueRun() {
   if (!runSaveLoad()) return;
   difficulty = game.difficulty;
   seed = game.runSeed;
-  worldNewFloor();
-  fbReset();
   newBest = false;
-  timer = 0;
-  state = ST_INTRO;
+  fbReset();
+  enterFloor();
 }
 
 static void recordDepth() {
@@ -101,10 +113,7 @@ static void handleTurn(uint8_t result) {
   if (result == TURN_DESCEND) {
     if (game.depth < 255) game.depth++;   // floor 255 leads to floor 255
     recordDepth();
-    worldNewFloor();
-    runSaveWrite();   // save point: switch off now and CONTINUE from here
-    timer = 0;
-    state = ST_INTRO;
+    enterFloor();
   } else if (result == TURN_DEAD) {
     runSaveClear();
     recordDepth();
@@ -118,26 +127,30 @@ static void handleTurn(uint8_t result) {
 // ---------------------------------------------------------------- states
 
 static void titleInput(uint8_t saved) {
-  if (arduboy.justPressed(UP_BUTTON) && menu > 0) menu--;
-  if (arduboy.justPressed(DOWN_BUTTON) && menu < 3) menu++;
-  int8_t change = arduboy.justPressed(RIGHT_BUTTON) ? 1 : (arduboy.justPressed(LEFT_BUTTON) ? -1 : 0);
+  if (arduboy.justPressed(UP_BUTTON) && menu > ROW_START) menu--;
+  if (arduboy.justPressed(DOWN_BUTTON) && menu < ROW_SOUND) menu++;
 
-  if (menu == 1 && change) difficulty = (difficulty + 3 + change) % 3;
-  if (menu == 2 && change) { seed += change; if (!seed) seed += change; }
-  if (menu == 3 && change) {
-    if (arduboy.audio.enabled()) arduboy.audio.off(); else arduboy.audio.on();
-    arduboy.audio.saveOnOff();
+  int8_t change = arduboy.justPressed(RIGHT_BUTTON) ? 1 : arduboy.justPressed(LEFT_BUTTON) ? -1 : 0;
+  if (change) {
+    if (menu == ROW_MODE) difficulty = (difficulty + 3 + change) % 3;
+    if (menu == ROW_SEED) { seed += change; if (!seed) seed += change; }   // 0 is not a seed
+    if (menu == ROW_SOUND) {
+      if (arduboy.audio.enabled()) arduboy.audio.off(); else arduboy.audio.on();
+      arduboy.audio.saveOnOff();
+    }
   }
+
   // With a suspended run, the first row is CONTINUE: B there drops it and
   // starts a new run with the settings below. That is the only way to drop
   // it here, so A resumes it from every row but SEED.
   if (arduboy.justPressed(A_BUTTON)) {
-    if (menu == 2) seed = randomSeed16();   // A on the seed: new random seed
+    if (menu == ROW_SEED) seed = randomSeed16();
     else if (saved) continueRun();
     else startRun();
+  } else if (arduboy.justPressed(B_BUTTON)) {
+    if (menu == ROW_SEED && save.lastSeed) seed = save.lastSeed;
+    else if (menu == ROW_START && saved) startRun();
   }
-  if (saved && menu == 0 && arduboy.justPressed(B_BUTTON)) startRun();
-  if (arduboy.justPressed(B_BUTTON) && menu == 2 && save.lastSeed) seed = save.lastSeed;
 }
 
 static void updateTitle() {
@@ -156,50 +169,48 @@ static void updateTitle() {
 
   arduboy.setCursor(0, 26 + menu * 8);
   arduboy.print('>');
-  arduboy.setCursor(8, 26);
   if (saved) {
-    arduboy.print(F("CONTINUE D"));
+    arduboy.printAt(8, 26, F("CONTINUE D"));
     arduboy.print(saved);
     arduboy.print(' ');
     printMode(runSaveMode());
   } else {
-    arduboy.print(F("START"));
+    arduboy.printAt(8, 26, F("START"));
   }
-  arduboy.setCursor(8, 34);
-  arduboy.print(F("MODE  "));
+  arduboy.printAt(8, 34, F("MODE  "));
   printMode(difficulty);
   arduboy.print(F("  BEST "));
   arduboy.print(save.best[difficulty]);
-  arduboy.setCursor(8, 42);
-  arduboy.print(F("SEED  "));
+  arduboy.printAt(8, 42, F("SEED  "));
   printHex4(seed);
-  arduboy.setCursor(8, 50);
-  arduboy.print(F("SOUND "));
+  arduboy.printAt(8, 50, F("SOUND "));
   arduboy.print(arduboy.audio.enabled() ? F("ON") : F("OFF"));
 
-  arduboy.setCursor(0, 57);
-  if (menu == 2) arduboy.print(F("A:NEW  B:LAST  <>:+-1"));
-  else if (saved && menu == 0) arduboy.print(F("A:CONTINUE  B:NEW RUN"));
-  else { arduboy.print(F("RUNS ")); arduboy.print(save.runs); }
+  if (menu == ROW_SEED) {
+    arduboy.printAt(0, 57, F("A:NEW  B:LAST  <>:+-1"));
+  } else if (saved && menu == ROW_START) {
+    arduboy.printAt(0, 57, F("A:CONTINUE  B:NEW RUN"));
+  } else {
+    arduboy.printAt(0, 57, F("RUNS "));
+    arduboy.print(save.runs);
+  }
 }
 
 static void updateIntro() {
   arduboy.setTextSize(2);
-  arduboy.setCursor(22, 12);
-  arduboy.print(F("DEPTH "));
+  arduboy.printAt(22, 12, F("DEPTH "));
   arduboy.print(game.depth);
   arduboy.setTextSize(1);
   arduboy.setCursor(22, 36);
   printModifier(game.floor.modifier);
-  arduboy.setCursor(0, 57);
-  arduboy.print(F("SEED "));
+  arduboy.printAt(0, 57, F("SEED "));
   printHex4(game.runSeed);
   arduboy.print(' ');
   printMode(game.difficulty);
 
   if (++timer > 90 || arduboy.justPressed(A_BUTTON)) {
     state = ST_PLAY;
-    repeatTimer = 14;
+    repeatTimer = REPEAT_FIRST;
     bHeld = 0;
   }
 }
@@ -228,16 +239,13 @@ static void updatePlay() {
   if (state == ST_PLAY || state == ST_PAUSE) drawGame();
 }
 
-static bool pauseMap;
-
 static void updatePause() {
   if (arduboy.justPressed(DOWN_BUTTON)) pauseMap = !pauseMap;
   drawPause(pauseMap);
   if (held(A_BUTTON) && held(B_BUTTON)) {
     runSaveClear();   // quitting ends the run, like dying
     fbReset();
-    state = ST_TITLE;
-    mapSeed = 0;
+    enterTitle();
     return;
   }
   if (arduboy.justReleased(B_BUTTON)) {
@@ -248,28 +256,22 @@ static void updatePause() {
 
 static void updateDead() {
   arduboy.setTextSize(2);
-  arduboy.setCursor(16, 4);
-  arduboy.print(F("YOU DIED"));
+  arduboy.printAt(16, 4, F("YOU DIED"));
   arduboy.setTextSize(1);
-  arduboy.setCursor(16, 26);
-  arduboy.print(F("DEPTH "));
+  arduboy.printAt(16, 26, F("DEPTH "));
   arduboy.print(game.depth);
-  arduboy.setCursor(16, 35);
-  arduboy.print(F("BEST  "));
+  arduboy.printAt(16, 35, F("BEST  "));
   arduboy.print(save.best[game.difficulty]);
   if (newBest) {
-    arduboy.setCursor(16, 44);
-    arduboy.print(F("NEW BEST!"));
+    arduboy.printAt(16, 44, F("NEW BEST!"));
   }
-  arduboy.setCursor(0, 57);
-  arduboy.print(F("A:TITLE  B:RETRY"));
+  arduboy.printAt(0, 57, F("A:TITLE  B:RETRY"));
 
   if (++timer < 30) return;   // ignore buttons briefly so a held key does not skip
   if (timer > 200) timer = 30;
   if (arduboy.justPressed(A_BUTTON)) {
     seed = randomSeed16();
-    state = ST_TITLE;
-    mapSeed = 0;
+    enterTitle();
   } else if (arduboy.justPressed(B_BUTTON)) {
     startRun();   // same seed again
   }

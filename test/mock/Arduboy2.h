@@ -1,12 +1,15 @@
 // Desktop stand-in for the parts of Arduboy2 the game uses. Drawing goes to
-// a real 128x64 buffer so the sim can save screenshots. Text is drawn with a
-// tiny built-in 3x5 font, so it is readable but not the real Arduboy font.
+// a screen buffer laid out like the real one (a byte is 8 pixels down), so
+// the game can write to it directly and the sim can save screenshots. Text
+// uses a tiny 3x5 font, so it is readable but not the real Arduboy font.
 #pragma once
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
 #include "avr/pgmspace.h"
 
+typedef char __FlashStringHelper;
 #define F(s) (s)
 #define WHITE 1
 #define BLACK 0
@@ -49,12 +52,11 @@ class BeepPin1 {
 
 class Arduboy2 {
  public:
-  uint8_t pix[64][128];
+  static uint8_t sBuffer[WIDTH * HEIGHT / 8];
+  static uint8_t font5x7[256 * 5];   // filled by the sim from its 3x5 font
   uint16_t frameCount = 0;
   Arduboy2Audio audio;
   uint8_t currentButtonState = 0, previousButtonState = 0;
-  int16_t cx = 0, cy = 0;
-  uint8_t textSize = 1;
 
   void begin() { clear(); }
   void setFrameRate(uint8_t) {}
@@ -73,41 +75,54 @@ class Arduboy2 {
   uint8_t buttonsState() { return mockButtons; }
   bool justPressed(uint8_t b) { return (currentButtonState & b) && !(previousButtonState & b); }
   bool justReleased(uint8_t b) { return !(currentButtonState & b) && (previousButtonState & b); }
-  void clear() { memset(pix, 0, sizeof(pix)); }
+  void clear() { memset(sBuffer, 0, sizeof(sBuffer)); }
   void display() {}
   void setRGBled(uint8_t r, uint8_t g, uint8_t b) { mockLed[0] = r; mockLed[1] = g; mockLed[2] = b; }
   void invert(bool i) { mockInverted = i; }
 
-  void drawPixel(int16_t x, int16_t y, uint8_t c) {
-    if (x >= 0 && y >= 0 && x < 128 && y < 64) pix[y][x] = c;
+  static bool getPixel(uint8_t x, uint8_t y) { return sBuffer[y / 8 * WIDTH + x] & (1 << (y & 7)); }
+  static void drawPixel(int16_t x, int16_t y, uint8_t c) {
+    if (x < 0 || y < 0 || x >= WIDTH || y >= HEIGHT) return;
+    uint8_t& b = sBuffer[y / 8 * WIDTH + x];
+    b = c ? b | (1 << (y & 7)) : b & ~(1 << (y & 7));
   }
-  void fillRect(int16_t x, int16_t y, uint8_t w, uint8_t h, uint8_t c) {
+  static void fillRect(int16_t x, int16_t y, uint8_t w, uint8_t h, uint8_t c) {
     for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) drawPixel(x + i, y + j, c);
   }
-  void drawRect(int16_t x, int16_t y, uint8_t w, uint8_t h, uint8_t c) {
+  static void drawRect(int16_t x, int16_t y, uint8_t w, uint8_t h, uint8_t c) {
     for (int i = 0; i < w; i++) { drawPixel(x + i, y, c); drawPixel(x + i, y + h - 1, c); }
     for (int j = 0; j < h; j++) { drawPixel(x, y + j, c); drawPixel(x + w - 1, y + j, c); }
   }
-  static Arduboy2* self;
   static void drawBitmap(int16_t x, int16_t y, const uint8_t* bmp, uint8_t w, uint8_t h, uint8_t c) {
     for (int i = 0; i < w; i++)
       for (int j = 0; j < h; j++)
-        if (bmp[i + (j / 8) * w] & (1 << (j & 7))) self->drawPixel(x + i, y + j, c);
+        if (bmp[i + (j / 8) * w] & (1 << (j & 7))) drawPixel(x + i, y + j, c);
   }
 
-  void setCursor(int16_t x, int16_t y) { cx = x; cy = y; }
+  void setCursor(int16_t x, int16_t y) { cursor_x = x; cursor_y = y; }
   void setTextSize(uint8_t s) { textSize = s; }
-  void print(char ch);
+  // Like the real one: 6x8 cells, black background.
+  virtual size_t write(uint8_t c) {
+    for (int i = 0; i < 6; i++)
+      for (int j = 0; j < 8; j++)
+        fillRect(cursor_x + i * textSize, cursor_y + j * textSize, textSize, textSize,
+                 i < 5 && (font5x7[c * 5 + i] & (1 << j)));
+    cursor_x += 6 * textSize;
+    return 1;
+  }
+  void print(char ch) { write(ch); }
   void print(const char* s) { while (*s) print(*s++); }
   void print(long v) {
     char buf[12];
-    snprintfNum(buf, v);
+    snprintf(buf, sizeof(buf), "%ld", v);
     print((const char*)buf);
   }
   void print(int v) { print((long)v); }
   void print(unsigned int v) { print((long)v); }
   void print(unsigned char v) { print((long)v); }
   void print(unsigned long v) { print((long)v); }
- private:
-  static void snprintfNum(char* buf, long v);
+
+ protected:
+  static int16_t cursor_x, cursor_y;
+  static uint8_t textSize;
 };

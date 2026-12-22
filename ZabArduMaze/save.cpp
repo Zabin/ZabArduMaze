@@ -50,9 +50,9 @@ void runSaveWrite() {
 static bool runSaveRead(RunSave& r) {
   EEPROM.get(RUN_ADDR, r);
   if (r.magic != RUN_MAGIC || !r.depth || r.difficulty > 2) return false;
-  if (!r.hp || r.hp > MAX_HP + 1 || r.shield > UPGRADE_MAX[U_SHIELD]) return false;
+  if (!r.hp || r.hp > MAX_HP + 1 || r.shield > upgradeMax(U_SHIELD)) return false;
   for (uint8_t u = 0; u < U_COUNT; u++)
-    if (r.upg[u] > UPGRADE_MAX[u]) return false;
+    if (r.upg[u] > upgradeMax(u)) return false;
   return true;
 }
 

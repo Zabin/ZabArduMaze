@@ -3,6 +3,15 @@
 #pragma once
 #include <stdint.h>
 
+// Constant tables go in flash on the Arduboy, because RAM is the tighter
+// budget. On a desktop they are plain arrays.
+#ifdef __AVR__
+#include <avr/pgmspace.h>
+#else
+#define PROGMEM
+#define pgm_read_byte(p) (*(const uint8_t*)(p))
+#endif
+
 #define MAP_W 31
 #define MAP_H 31
 #define CELLS_W 15
@@ -24,7 +33,12 @@
 #ifndef WIDE_FUSE_FREE
 #define WIDE_FUSE_FREE 1
 #endif
-#define NONE        0xFF
+// Extra fuse turns for a level of Wide.
+inline uint8_t wideFuseBonus(uint8_t wide) {
+  return wide > WIDE_FUSE_FREE ? wide - WIDE_FUSE_FREE : 0;
+}
+
+#define NONE        0xFF   // "no such index", also used for positions off the map
 
 // Tiles are 2 bits. Value 3 is free (it was water, removed with the Flooded
 // modifier).
