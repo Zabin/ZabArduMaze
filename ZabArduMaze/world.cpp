@@ -7,7 +7,7 @@ Player player;
 Item items[MAX_ITEMS];
 
 // Max level per upgrade. Level 2 on a flag-type upgrade is the duplicate bonus.
-const uint8_t UPGRADE_MAX[U_COUNT] = {
+static const uint8_t UPGRADE_MAX[U_COUNT] PROGMEM = {
   0,   // U_NONE
   5,   // U_CAP: up to 6 bombs at once
   3,   // U_WIDE: range up to 4
@@ -21,7 +21,21 @@ const uint8_t UPGRADE_MAX[U_COUNT] = {
   0,   // U_TORCH: adds turns, stored in player.torch
 };
 
-static uint8_t absDiff(uint8_t a, uint8_t b) { return a > b ? a - b : b - a; }
+uint8_t upgradeMax(uint8_t type) { return pgm_read_byte(&UPGRADE_MAX[type]); }
+
+// ---------------------------------------------------------------- lookups
+
+bool playerAt(uint8_t x, uint8_t y) { return player.x == x && player.y == y; }
+
+uint8_t itemAt(uint8_t x, uint8_t y) {
+  for (uint8_t i = 0; i < MAX_ITEMS; i++)
+    if (items[i].type && items[i].x == x && items[i].y == y) return i;
+  return NONE;
+}
+
+bool walkable(int8_t x, int8_t y) {
+  return isFloor(x, y) && bombAt(x, y) == NONE && enemyAt(x, y) == NONE;
+}
 
 // ---------------------------------------------------------------- vision
 
@@ -77,12 +91,6 @@ void damagePlayer(uint8_t source) {
   fbHurt();
 }
 
-uint8_t itemAt(uint8_t x, uint8_t y) {
-  for (uint8_t i = 0; i < MAX_ITEMS; i++)
-    if (items[i].type && items[i].x == x && items[i].y == y) return i;
-  return NONE;
-}
-
 void applyUpgrade(uint8_t type) {
   switch (type) {
     case U_HEAL:
@@ -94,10 +102,10 @@ void applyUpgrade(uint8_t type) {
       break;
     case U_SHIELD:
       // Each shield is one more charge, up to the cap.
-      if (player.shield < UPGRADE_MAX[U_SHIELD]) player.shield++;
+      if (player.shield < upgradeMax(U_SHIELD)) player.shield++;
       break;
     default:
-      if (player.upg[type] < UPGRADE_MAX[type]) player.upg[type]++;
+      if (player.upg[type] < upgradeMax(type)) player.upg[type]++;
       break;
   }
 }
@@ -106,7 +114,7 @@ void applyUpgrade(uint8_t type) {
 static bool placeItem(uint8_t slot) {
   for (uint8_t tries = 0; tries < 60; tries++) {
     uint8_t x = 1 + 2 * rngRange(CELLS_W), y = 1 + 2 * rngRange(CELLS_H);
-    if (getTile(x, y) != T_FLOOR) continue;
+    if (!isFloor(x, y)) continue;
     if (x == game.floor.startX && y == game.floor.startY) continue;
     if (x == game.floor.stairsX && y == game.floor.stairsY) continue;
     if (itemAt(x, y) != NONE) continue;
@@ -182,16 +190,19 @@ bool hunterWarning() {
   return game.hunterAt && !game.hunterSpawned && game.turns + HUNTER_WARN >= game.hunterAt;
 }
 
-static void spawnHunter() {
+static bool occupied(uint8_t x, uint8_t y) { return enemyAt(x, y) != NONE || playerAt(x, y); }
+
+// Once per turn: warns that the hunter is coming, and brings it in on time.
+static void updateHunter() {
   if (game.hunterAt && game.turns + HUNTER_WARN == game.hunterAt) fbHunterSoon();
   if (game.hunterSpawned || !game.hunterAt || game.turns < game.hunterAt) return;
   // It comes in at the entrance, or up the stairs if the entrance is taken,
   // so camping on the entrance does not hold it off.
   uint8_t x = game.floor.startX, y = game.floor.startY;
-  if (enemyAt(x, y) != NONE || (player.x == x && player.y == y)) {
+  if (occupied(x, y)) {
     x = game.floor.stairsX;
     y = game.floor.stairsY;
-    if (enemyAt(x, y) != NONE || (player.x == x && player.y == y)) return;
+    if (occupied(x, y)) return;
   }
   if (spawnEnemy(E_HUNTER, x, y) != NONE) {
     game.hunterSpawned = true;
@@ -205,7 +216,7 @@ static void endTurn() {
   if (player.iframes) player.iframes--;
   if (player.torch) player.torch--;
   enemiesAct();
-  spawnHunter();
+  updateHunter();
   tickBombs();
   updateVisibility();
 }
@@ -213,13 +224,12 @@ static void endTurn() {
 static uint8_t movePlayer(uint8_t dir) {
   player.facing = dir;
   int8_t nx = player.x + DX[dir], ny = player.y + DY[dir];
-  if (!inMap(nx, ny)) return TURN_NONE;
-  uint8_t t = getTile(nx, ny);
-  if (t == T_HARD || t == T_SOFT) return TURN_NONE;
+  if (!isFloor(nx, ny)) return TURN_NONE;
 
-  if (enemyAt(nx, ny) != NONE) {
+  uint8_t e = enemyAt(nx, ny);
+  if (e != NONE) {
     // Bumping into an enemy hurts you. It still costs a turn.
-    damagePlayer(enemies[enemyAt(nx, ny)].type);
+    damagePlayer(enemies[e].type);
     return TURN_DONE;
   }
 
@@ -246,6 +256,7 @@ static uint8_t movePlayer(uint8_t dir) {
 uint8_t worldPlayerAction(uint8_t action) {
   if (player.hp == 0) return TURN_DEAD;
   clearEnemyHits();
+  bombsNewTurn();
 
   uint8_t result = TURN_DONE;
   if (action <= A_LEFT) {

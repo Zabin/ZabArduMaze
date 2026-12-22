@@ -2,7 +2,7 @@
 # Runs the Monte Carlo playtest experiments (see test/montecarlo.cpp) in
 # parallel and writes the report.
 #
-#   tools/mc_run.sh            full set (about 15 minutes on 4 cores)
+#   tools/mc_run.sh            full set (about 1 hour on 4 cores)
 #   RUNS=500 tools/mc_run.sh   quicker, smaller samples
 #
 # Output: build/mc/*.csv, build/mc/gen.csv, build/mc/report.md, report.json

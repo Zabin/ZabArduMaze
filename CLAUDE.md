@@ -7,10 +7,16 @@ Arduboy2 library and runs on an original (non-FX) Arduboy. User-facing docs:
 `docs/PLAYTEST.md`.
 
 ## Hard limits (check after every game change)
-- Flash 28 672 B usable (the bootloader is at 0x7000). Now about 24.3 KB.
-- RAM 2 560 B. Data + bss about 2 168 B, with about 248 B of stack headroom.
+- Flash 28 672 B usable (the bootloader is at 0x7000). Now about 24.0 KB.
+- RAM 2 560 B. Data + bss about 2 138 B, with about 277 B of stack headroom.
   **RAM is the tight budget.** No heap, no recursion (bomb chains use a
-  queue), all memory static.
+  queue), all memory static. Constant tables go in PROGMEM.
+- 60 fps: draw 8x8 sprites with `arduboy.tile()` and boxes with
+  `arduboy.fillRect()`/`box()` (`screen.*`, whole bytes). Arduboy2's own
+  `drawBitmap`, `drawRect` and size 2 text are slow; text at size 1 is fast.
+  Tunes and animations count frames, so a slow screen also slows them.
+- Buttons: use `held()` in the .ino, never `arduboy.pressed()`, which reads
+  the pins again and disagrees with `justPressed()`.
 - `tools/build_hex.sh ZabArduMaze` builds `build/ZabArduMaze/ZabArduMaze.hex`
   with the Arduino IDE's Leonardo flags and prints the sizes.
 - Don't call `BeepPin1::freq()` with a run-time value: it takes a float and
@@ -22,7 +28,8 @@ Arduboy2 library and runs on an original (non-FX) Arduboy. User-facing docs:
 - `make -C test`: desktop unit tests (generation over 3000 seeds, bomb rules,
   upgrades, bot runs with invariants). ASan and UBSan.
 - `make -C test sim`: the whole sketch against `test/mock/` (a mock of
-  Arduboy2). Screenshots go to `test/shots/`.
+  Arduboy2), a check for every bug fixed in review, and `Screen` against
+  pixel-by-pixel drawing. Screenshots go to `test/shots/`.
 - `make -C emulator test`: the real .hex in Ardens (headless runner
   `emulator/runner/ardurun.cpp`, scripts in `emulator/tests/`). The 5
   scripts must PASS. The emulator's first seed changes with every build;
@@ -54,6 +61,8 @@ Arduboy2 library and runs on an original (non-FX) Arduboy. User-facing docs:
 - `bombs.cpp`: bombs, chains, kicks. `playerFuse()`: base 3, +1 for each
   Wide after the first (`WIDE_FUSE_FREE` in `config.h`); the reason is in
   `docs/PLAYTEST.md`.
+- `screen.*`: `Screen`, a subclass of Arduboy2 with fast sprites, boxes and
+  text. `arduboy` is one.
 - `enemies.cpp` (heart drops, tough enemies past the cap), `render.*`
   (two-frame animation, pause map), `feedback.*` (LED, sound, shake, banner),
   `save.*` (9 bytes of EEPROM at `EEPROM_STORAGE_SPACE_START + 0x1A0`,
@@ -69,10 +78,14 @@ Arduboy2 library and runs on an original (non-FX) Arduboy. User-facing docs:
   (style rules are at its top), then run `python3 tools/gen_sprites.py`.
 
 ## Working conventions
-- Branch `claude/bomb-maze`, draft PR Zabin/ZabArduMaze#1. Push with
-  `git -c push.negotiate=true push origin claude/bomb-maze`. Commit and push
-  each finished piece, and update the PR description (REST: `gh api -X PATCH
-  repos/Zabin/ZabArduMaze/pulls/1`; GraphQL is blocked).
+- Branch `claude/bomb-maze`, restarted from `main` after each merge, with a
+  draft PR per round. Push with `git -c push.negotiate=true push origin
+  claude/bomb-maze`. Commit and push each finished piece, and keep the PR
+  description current (REST: `gh api -X PATCH
+  repos/Zabin/ZabArduMaze/pulls/N`; GraphQL is blocked).
+- A refactor must not change seeds: compare floors, enemies, items and
+  `test/mc` output before and after (any change in the number or order of
+  `rngRange` calls changes every floor).
 - If flash or RAM runs short, first ask the user about scrapping the title
   screen's maze backdrop (`drawTitleBackdrop` and the `mapSeed`
   regeneration in `updateTitle`): it frees 554 B flash and 2 B RAM. The
@@ -84,5 +97,5 @@ Arduboy2 library and runs on an original (non-FX) Arduboy. User-facing docs:
   dashboard. Ask before republishing them.
 - Runs on the user's original Arduboy (built in the Arduino IDE on
   Windows). Confirmed good on the device: sound volume, fuse and hunter
-  LEDs, the pause map, floor change time. Not specifically checked: frame
-  rate in the busiest scenes.
+  LEDs, the pause map, floor change time. Not checked there: the `screen.*`
+  drawing code, CONTINUE, logo, title and pickup tunes.

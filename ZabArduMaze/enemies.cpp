@@ -4,8 +4,8 @@
 Enemy enemies[MAX_ENEMIES];
 
 // First depth each type appears at 1x. At 2x the depth is halved.
-static const uint8_t FIRST_DEPTH[E_COUNT] = { 0, 1, 3, 5, 7, 9, 11, 13, 0 };
-static const uint8_t START_HP[E_COUNT]    = { 0, 1, 1, 1, 2, 1, 1, 1, 3 };
+static const uint8_t FIRST_DEPTH[E_COUNT] PROGMEM = { 0, 1, 3, 5, 7, 9, 11, 13, 0 };
+static const uint8_t START_HP[E_COUNT] PROGMEM    = { 0, 1, 1, 1, 2, 1, 1, 1, 3 };
 static uint8_t dropCount;   // heart drops waiting to be placed (below)
 
 void enemiesClear() {
@@ -31,7 +31,7 @@ uint8_t spawnEnemy(uint8_t type, uint8_t x, uint8_t y) {
     e.type = type;
     e.x = x;
     e.y = y;
-    e.hp = START_HP[type];
+    e.hp = pgm_read_byte(&START_HP[type]);
     e.dir = rngRange(4);
     return i;
   }
@@ -93,9 +93,7 @@ void hitEnemy(uint8_t i, uint8_t pierce) {
     if (a != NONE) enemies[a].flags |= EF_HIT;
     for (uint8_t d = 0; d < 4; d++) {
       int8_t nx = x + DX[d], ny = y + DY[d];
-      if (!inMap(nx, ny) || getTile(nx, ny) == T_HARD || getTile(nx, ny) == T_SOFT) continue;
-      if (enemyAt(nx, ny) != NONE || bombAt(nx, ny) != NONE) continue;
-      if (player.x == nx && player.y == ny) continue;
+      if (!walkable(nx, ny) || playerAt(nx, ny)) continue;
       uint8_t b = spawnEnemy(E_PACER, nx, ny);
       if (b != NONE) enemies[b].flags |= EF_HIT;
       break;
@@ -105,18 +103,10 @@ void hitEnemy(uint8_t i, uint8_t pierce) {
 
 // ---------------------------------------------------------------- movement
 
-// Tile an ordinary enemy could stand on (ignores the player).
-static bool walkable(int8_t x, int8_t y) {
-  if (!inMap(x, y)) return false;
-  uint8_t t = getTile(x, y);
-  if (t == T_HARD || t == T_SOFT) return false;
-  return bombAt(x, y) == NONE && enemyAt(x, y) == NONE;
-}
-
 // Moves or attacks in direction d. Returns true if the enemy used its turn.
 static bool tryMove(Enemy& e, uint8_t d) {
   int8_t nx = e.x + DX[d], ny = e.y + DY[d];
-  if (player.x == nx && player.y == ny) {
+  if (playerAt(nx, ny)) {
     damagePlayer(e.type);
     e.dir = d;
     return true;
@@ -146,16 +136,12 @@ static void wander(Enemy& e) {
   pace(e);
 }
 
-static uint8_t dist(uint8_t ax, uint8_t ay, uint8_t bx, uint8_t by) {
-  return (ax > bx ? ax - bx : bx - ax) + (ay > by ? ay - by : by - ay);
-}
-
 // Stalker: follows the freshest step of the player's scent trail nearby.
 static void stalk(Enemy& e) {
   uint8_t best = NONE, bestAge = NONE;
   for (uint8_t d = 0; d < 4; d++) {
     int8_t nx = e.x + DX[d], ny = e.y + DY[d];
-    if (player.x == nx && player.y == ny) { tryMove(e, d); return; }
+    if (playerAt(nx, ny)) { tryMove(e, d); return; }
     if (!walkable(nx, ny)) continue;
     uint8_t age = trailAge(nx, ny);
     if (age < bestAge) { bestAge = age; best = d; }
@@ -181,7 +167,7 @@ static void kicker(Enemy& e) {
 static void bomber(Enemy& e) {
   if (e.timer < 255) e.timer++;
   if (e.timer >= 8 && rngRange(3) == 0 && bombAt(e.x, e.y) == NONE &&
-      dist(e.x, e.y, player.x, player.y) > 1) {
+      distance(e.x, e.y, player.x, player.y) > 1) {
     if (placeBomb(e.x, e.y, 3, BF_ENEMY, 1, 0, 0)) {
       e.timer = 0;
       e.dir = (e.dir + 2) & 3;
@@ -192,16 +178,16 @@ static void bomber(Enemy& e) {
 
 // Hunter: a slow wraith that drifts through walls straight at the player.
 static void hunt(Enemy& e) {
-  int8_t dx = (int8_t)player.x - e.x, dy = (int8_t)player.y - e.y;
-  uint8_t adx = dx < 0 ? -dx : dx, ady = dy < 0 ? -dy : dy;
+  uint8_t dx = absDiff(player.x, e.x), dy = absDiff(player.y, e.y);
+  uint8_t h = player.x > e.x ? D_RIGHT : D_LEFT, v = player.y > e.y ? D_DOWN : D_UP;
+  // The longer way first; the other one if that is blocked.
   uint8_t steps[2], n = 0;
-  uint8_t h = dx > 0 ? D_RIGHT : D_LEFT, v = dy > 0 ? D_DOWN : D_UP;
-  if (adx >= ady) { if (adx) steps[n++] = h; if (ady) steps[n++] = v; }
-  else            { if (ady) steps[n++] = v; if (adx) steps[n++] = h; }
+  if (dx >= dy) { if (dx) steps[n++] = h; if (dy) steps[n++] = v; }
+  else          { if (dy) steps[n++] = v; if (dx) steps[n++] = h; }
   for (uint8_t k = 0; k < n; k++) {
     uint8_t d = steps[k];
     int8_t nx = e.x + DX[d], ny = e.y + DY[d];
-    if (player.x == nx && player.y == ny) { damagePlayer(E_HUNTER); return; }
+    if (playerAt(nx, ny)) { damagePlayer(E_HUNTER); return; }
     if (!inMap(nx, ny) || isBorder(nx, ny) || enemyAt(nx, ny) != NONE) continue;
     e.x = nx;
     e.y = ny;
@@ -225,11 +211,11 @@ void enemiesAct() {
     if (e.stun) { e.stun--; continue; }
     if (game.turns % moveEvery(e.type)) continue;
     switch (e.type) {
-      case E_PACER:    pace(e); break;
-      case E_WANDERER: wander(e); break;
-      case E_STALKER:  stalk(e); break;
+      case E_PACER:
       case E_ARMORED:  pace(e); break;
+      case E_WANDERER:
       case E_SPLITTER: wander(e); break;
+      case E_STALKER:  stalk(e); break;
       case E_KICKER:   kicker(e); break;
       case E_BOMBER:   bomber(e); break;
       case E_HUNTER:   hunt(e); break;
@@ -240,7 +226,7 @@ void enemiesAct() {
 // ---------------------------------------------------------------- spawning
 
 static bool unlocked(uint8_t type) {
-  uint8_t first = FIRST_DEPTH[type];
+  uint8_t first = pgm_read_byte(&FIRST_DEPTH[type]);
   if (game.difficulty >= 2) first = (first + 1) / 2;
   return game.depth >= first;
 }
@@ -248,7 +234,8 @@ static bool unlocked(uint8_t type) {
 void spawnFloorEnemies() {
   if (!game.difficulty) return;   // free play
 
-  uint8_t count = (2 + game.depth / 2) * game.difficulty;
+  uint16_t raw = (2 + game.depth / 2) * game.difficulty;
+  uint16_t count = raw;
   if (game.floor.modifier == MOD_CROWDED) count += count / 2 + 1;
   if (game.floor.modifier == MOD_QUIET) count /= 2;
   if (count > MAX_SPAWN) count = MAX_SPAWN;
@@ -256,8 +243,7 @@ void spawnFloorEnemies() {
   // Past the cap the count stops growing, so enemies get tougher instead:
   // 5% more of them have an extra HP for every enemy over the cap the
   // depth would give (at most half). 1X from depth 18, 2X from depth 8.
-  uint8_t raw = (2 + game.depth / 2) * game.difficulty;
-  uint8_t toughPct = raw > MAX_SPAWN ? (raw - MAX_SPAWN) * 5 : 0;
+  uint16_t toughPct = raw > MAX_SPAWN ? (raw - MAX_SPAWN) * 5 : 0;
   if (toughPct > 50) toughPct = 50;
 
   uint8_t pool[E_COUNT], poolLen = 0;
@@ -268,8 +254,8 @@ void spawnFloorEnemies() {
   for (uint8_t n = 0; n < count; n++) {
     for (uint8_t tries = 0; tries < 40; tries++) {
       uint8_t x = 1 + 2 * rngRange(CELLS_W), y = 1 + 2 * rngRange(CELLS_H);
-      if (getTile(x, y) == T_HARD || getTile(x, y) == T_SOFT) continue;
-      if (dist(x, y, game.floor.startX, game.floor.startY) < safe) continue;
+      if (!isFloor(x, y)) continue;
+      if (distance(x, y, game.floor.startX, game.floor.startY) < safe) continue;
       if (x == game.floor.stairsX && y == game.floor.stairsY) continue;
       if (enemyAt(x, y) != NONE || itemAt(x, y) != NONE) continue;
       // Crowded floors are mostly pacers.

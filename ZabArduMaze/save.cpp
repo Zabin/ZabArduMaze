@@ -45,10 +45,20 @@ void runSaveWrite() {
   EEPROM.put(RUN_ADDR, r);
 }
 
-bool runSaveLoad() {
-  RunSave r;
+// Reads the suspended run. False if there is none, or if it holds values a
+// run can't have (EEPROM another sketch wrote over).
+static bool runSaveRead(RunSave& r) {
   EEPROM.get(RUN_ADDR, r);
   if (r.magic != RUN_MAGIC || !r.depth || r.difficulty > 2) return false;
+  if (!r.hp || r.hp > MAX_HP + 1 || r.shield > upgradeMax(U_SHIELD)) return false;
+  for (uint8_t u = 0; u < U_COUNT; u++)
+    if (r.upg[u] > upgradeMax(u)) return false;
+  return true;
+}
+
+bool runSaveLoad() {
+  RunSave r;
+  if (!runSaveRead(r)) return false;
   worldNewRun(r.seed, r.difficulty);
   game.depth = r.depth;
   player.hp = r.hp;
@@ -61,7 +71,8 @@ bool runSaveLoad() {
 void runSaveClear() { EEPROM.update(RUN_ADDR, 0); }
 
 uint8_t runSaveDepth() {
-  return EEPROM.read(RUN_ADDR) == RUN_MAGIC ? EEPROM.read(RUN_ADDR + offsetof(RunSave, depth)) : 0;
+  RunSave r;
+  return runSaveRead(r) ? r.depth : 0;
 }
 
 uint8_t runSaveMode() { return EEPROM.read(RUN_ADDR + offsetof(RunSave, difficulty)); }

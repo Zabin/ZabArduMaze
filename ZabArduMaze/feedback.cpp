@@ -1,10 +1,10 @@
 // LED, sound and screen effects for the Arduboy.
-#include <Arduboy2.h>
+#include <Arduboy2.h>       // before Arduboy2Beep.h, which needs its types
 #include <Arduboy2Beep.h>
 #include "feedback.h"
+#include "screen.h"
 #include "world.h"
 
-extern Arduboy2 arduboy;
 static BeepPin1 beep;
 
 static uint8_t flashFrames, shakeFrames, noiseFrames, blastFrames;
@@ -27,11 +27,11 @@ struct Note { uint16_t count; uint8_t frames; };
 #define REST(frames) { 0, frames }
 #define END { 0, 0 }
 static const Note TUNE_TITLE[] PROGMEM = {
-  N(392, 7), N(523, 7), N(659, 7), N(784, 5), REST(4), N(659, 5), N(784, 18), END };
+  N(392, 16), N(523, 16), N(659, 16), N(784, 12), REST(9), N(659, 12), N(784, 42), END };
 static const Note TUNE_STAIRS[] PROGMEM = { N(659, 5), N(784, 5), N(1047, 12), END };
 static const Note TUNE_PICKUP[] PROGMEM = { N(880, 4), N(1319, 9), END };
 static const Note TUNE_DEATH[] PROGMEM = {
-  N(392, 12), N(370, 12), N(349, 12), N(330, 30), END };
+  N(392, 16), N(370, 16), N(349, 16), N(330, 40), END };
 static const Note TUNE_HUNTER[] PROGMEM = { N(330, 12), N(247, 12), N(165, 12), END };
 static const Note* tune;
 static uint8_t tuneLeft;
@@ -39,15 +39,9 @@ static uint8_t tuneLeft;
 static void playTune(const Note* t) { tune = t; tuneLeft = 0; }
 
 // Random numbers for effects and new run seeds, separate from the map PRNG
-// so effects never change a seeded run. 16-bit xorshift (7, 9, 8), as in
-// maze.cpp; the state is never zero.
+// so effects never change a seeded run. The state is never zero.
 static uint16_t fxState = 0xACE1;
-uint16_t fxRand() {
-  fxState ^= fxState << 7;
-  fxState ^= fxState >> 9;
-  fxState ^= fxState << 8;
-  return fxState;
-}
+uint16_t fxRand() { return xorshift(fxState); }
 void fxSeed(uint16_t s) { fxState ^= s; if (!fxState) fxState = 0xACE1; }
 
 static void sound(uint16_t count, uint8_t duration) {
@@ -95,9 +89,13 @@ void fbPickup(uint8_t type) {
   toastType = type;
   toastFrames = TOAST_FRAMES;
 }
-void fbStairs() { led(0, 64, 255, 20); playTune(TUNE_STAIRS); }
+void fbStairs() {
+  led(0, 64, 255, 20);
+  playTune(TUNE_STAIRS);
+  bannerFrames = toastFrames = 0;   // they belong to the floor left behind
+}
 void fbTitle() { playTune(TUNE_TITLE); }
-void fbDeath() { playTune(TUNE_DEATH); }
+void fbDeath() { led(255, 0, 0, 20); playTune(TUNE_DEATH); }
 
 // Hunter warning: a low growl and a dim purple pulse.
 void fbHunterSoon() { led(80, 0, 120, 20); sound(hz(110), 20); }

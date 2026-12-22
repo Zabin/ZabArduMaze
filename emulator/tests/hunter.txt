@@ -262,6 +262,7 @@ press B
 press B
 expect-led blue              # arrival (purple)
 expect-sound
+expect-cpu-below 95
 shot hunter_banner
 frames 100
 shot hunter_ghost

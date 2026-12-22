@@ -239,6 +239,18 @@ static void testBombs() {
   worldPlayerAction(A_B);
   CHECK(playerBombsOnMap() == 0, "remote 1 detonates all");
 
+  // A remote blast and a timed one in the same turn both show.
+  openArena();
+  player.upg[U_REMOTE] = 1;
+  worldPlayerAction(A_BOMB);
+  worldPlayerAction(A_LEFT);
+  worldPlayerAction(A_LEFT);
+  placeBomb(22, 22, 1, BF_ENEMY, 1, 0, 0);
+  bombs[bombAt(22, 22)].flags &= ~BF_FRESH;
+  worldPlayerAction(A_B);
+  CHECK(playerBombsOnMap() == 0 && bombAt(22, 22) == NONE, "both bombs went off");
+  CHECK(blastAt(15, 15) && blastAt(22, 22), "both blasts are drawn");
+
   // Kick slides a bomb.
   openArena();
   player.upg[U_KICK] = 1;
@@ -427,6 +439,25 @@ static void testRandomPlay() {
   CHECK(descents > 0, "never descended");
 }
 
+// Very deep floors: the enemy count and the share of tough enemies stay at
+// their caps instead of wrapping around in 8 bits.
+static void testDeepFloors() {
+  for (int depth = 40; depth <= 255; depth += 43) {
+    int live = 0, tough = 0, floors = 0;
+    for (uint16_t s = 1; s <= 60; s++) {
+      worldNewRun(s * 977, 2);
+      game.depth = depth;
+      worldNewFloor();
+      if (game.floor.modifier == MOD_QUIET) continue;
+      floors++;
+      for (int i = 0; i < MAX_ENEMIES; i++)
+        if (enemies[i].type) { live++; if (enemies[i].flags & EF_TOUGH) tough++; }
+    }
+    CHECK(live >= floors * (MAX_SPAWN - 1), "depth %d: %d enemies on %d floors", depth, live, floors);
+    CHECK(tough * 100 > live * 40, "depth %d: %d of %d tough", depth, tough, live);
+  }
+}
+
 int main(int argc, char** argv) {
   if (argc > 1) {
     // ./host_test SEED DEPTH  prints a floor
@@ -440,6 +471,7 @@ int main(int argc, char** argv) {
   testGeneration();
   testBombs();
   testHunterWarning();
+  testDeepFloors();
   testRandomPlay();
   printf("RAM for game state: map %zu + seen %zu + scratch %zu + bombs %zu + enemies %zu + items %zu + game %zu + player %zu = %zu bytes\n",
          sizeof(mapData), sizeof(seenBits), sizeof(scratch), sizeof(bombs), sizeof(enemies),

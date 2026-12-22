@@ -75,17 +75,13 @@ bool placeBomb(uint8_t x, uint8_t y, uint8_t fuse, uint8_t flags,
 
 // Is this tile free for a sliding or cluster bomb?
 static bool bombCanEnter(int8_t x, int8_t y, bool passEnemies) {
-  if (!inMap(x, y) || getTile(x, y) == T_HARD || getTile(x, y) == T_SOFT) return false;
-  if (bombAt(x, y) != NONE) return false;
-  if (player.x == x && player.y == y) return false;
-  if (!passEnemies && enemyAt(x, y) != NONE) return false;
-  return true;
+  if (playerAt(x, y)) return false;
+  return passEnemies ? isFloor(x, y) && bombAt(x, y) == NONE : walkable(x, y);
 }
 
 uint8_t playerFuse() {
   if (player.upg[U_REMOTE]) return 8;   // remote: the fuse is a fallback timer
-  uint8_t w = player.upg[U_WIDE];
-  return FUSE_BASE + (w > WIDE_FUSE_FREE ? w - WIDE_FUSE_FREE : 0);
+  return FUSE_BASE + wideFuseBonus(player.upg[U_WIDE]);
 }
 
 bool placePlayerBomb() {
@@ -142,7 +138,7 @@ static void blastTile(uint8_t x, uint8_t y, uint8_t pierce) {
   bitsSet(blastBits, (uint16_t)y * MAP_W + x);
   uint8_t e = enemyAt(x, y);
   if (e != NONE) hitEnemy(e, pierce);
-  if (player.x == x && player.y == y) damagePlayer(blastSource);
+  if (playerAt(x, y)) damagePlayer(blastSource);
   uint8_t b = bombAt(x, y);
   if (b != NONE) queueBomb(b);
   uint8_t it = itemAt(x, y);
@@ -186,13 +182,19 @@ static void explode(uint8_t i) {
   }
 }
 
+// Two explosions in one turn (remote, then a fuse running out) share the
+// overlay, so only the first one clears it.
+static bool blastThisTurn;
+void bombsNewTurn() { blastThisTurn = false; }
+
 static void resolveExplosions() {
   if (!queueLen) return;
-  memset(blastBits, 0, sizeof(scratch));
+  if (!blastThisTurn) memset(blastBits, 0, sizeof(scratch));
+  blastThisTurn = true;
+  fbBlast();   // first, so that a hit on the player turns the LED red
   for (uint8_t qi = 0; qi < queueLen; qi++) explode(queue[qi]);
   queueLen = 0;
   placeDrops();
-  fbBlast();
 }
 
 void tickBombs() {

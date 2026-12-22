@@ -32,7 +32,7 @@ This document captures the design decisions. The first playable version is in `Z
 - Blast: plus shape, range 1. Hard walls stop it. Soft blocks are destroyed and stop that arm. It damages the player, enemies, items and other bombs.
 - Chain reactions resolve through a small queue (depth limit ~8).
 - Fuse feedback: **RGB LED blinks and piezo ticks**, both faster at 2 turns and at 1 turn left.
-- Explosion feedback: **LED flash, noise burst**, one inverted flash frame and a short screen shake.
+- Explosion feedback: **LED flash, noise burst**, one inverted flash frame and a short screen shake. The flash is orange, or red if the blast hurt you.
 - State per bomb: x, y, fuse, flags (~4 B). The player's loadout is ~2 B of flags and counters.
 
 ## Upgrades
@@ -83,7 +83,7 @@ Map 240 B + visited 120 B + scent/scratch 240 B + enemies 48 B + bombs ~32 B + p
 - Build with `avr-size` checks after each step: RAM (data+bss) leaves stack headroom, flash under ~28 KB.
 - Generator test over many seeds (host-side C++ build of `maze.cpp`, or an emulator debug mode): every floor is connected, the stairs are reachable once soft blocks count as passable, the stairs are at least a minimum distance away, and generation is deterministic per seed.
 - Play test in the emulator at each difficulty: free play has no enemies, chain reactions resolve, fuse LED/tick timing reads well, and a duplicate upgrade applies its bonus.
-- Final test on hardware for LED, sound and frame rate. Done on an original Arduboy: it runs; sound volume, fuse and hunter LEDs, the pause map and floor changes are all fine. Frame rate in the busiest scenes not specifically checked.
+- Final test on hardware for LED, sound and frame rate. Done on an original Arduboy: it runs; sound volume, fuse and hunter LEDs, the pause map and floor changes are all fine. Frame rate in the busiest scenes measured in the emulator only: 60 fps (see the README).
 
 ## Differences from the original plan
 - **Scent trail:** a 24-step ring buffer of the player's last positions instead of a decaying value per tile. Stalkers step onto the freshest trail tile next to them. It costs 49 bytes and no per-turn decay pass.
@@ -123,10 +123,13 @@ Map 240 B + visited 120 B + scent/scratch 240 B + enemies 48 B + bombs ~32 B + p
 - The title's first row becomes CONTINUE Dn while a save exists: A resumes,
   B starts a new run. Death and quitting from pause delete it (permadeath
   kept; the user chose suspend-only over checkpoints).
-- The title ignores buttons until all are released after a quit or death.
-  Found while testing this: `pressed()` reads the pins live but
-  `justPressed()` uses the state polled at frame start, so an A that went
-  down mid-frame quit the pause and then started a new run on the title.
+- A on the title resumes from every row but SEED, so changing MODE or SOUND
+  can't replace a suspended run by accident. Only B on the first row does.
+- A saved run with values no run can have (another sketch wrote over the
+  EEPROM) is not offered.
+- All buttons are read from one snapshot per frame (`held()` and
+  `justPressed()`). Arduboy2's `pressed()` reads the pins again, so mixing the
+  two once made a quit with A+B start a new run.
 
 ## Polish round (title, toasts, jingles)
 - **Logo:** 128×24 bitmap (`tools/gen_logo.py` → `logo.h`, 384 B): hollow

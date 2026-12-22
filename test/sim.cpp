@@ -7,16 +7,17 @@
 #include <vector>
 #include <string>
 
-uint8_t mockButtons, mockLed[3];
+uint8_t mockButtons, mockMidFrame, mockLed[3];
 bool mockInverted;
 int mockTones;
 MockEEPROM EEPROM;
-Arduboy2* Arduboy2::self;
+uint8_t Arduboy2::sBuffer[WIDTH * HEIGHT / 8];
+uint8_t Arduboy2::font5x7[256 * 5];
+int16_t Arduboy2::cursor_x, Arduboy2::cursor_y;
+uint8_t Arduboy2::textSize = 1;
 
 long random(long lo, long hi) { return lo + rand() % (hi - lo); }
 long random(long hi) { return rand() % hi; }
-
-void Arduboy2::snprintfNum(char* buf, long v) { snprintf(buf, 12, "%ld", v); }
 
 // Tiny 3x5 font: each glyph is 5 rows of 3 bits.
 static const char* glyph(char c) {
@@ -46,14 +47,17 @@ static const char* glyph(char c) {
   }
 }
 
-void Arduboy2::print(char ch) {
-  const char* g = glyph(ch);
-  for (int r = 0; r < 5; r++)
-    for (int c = 0; c < 3; c++)
-      if (g[r * 3 + c] == '1')
-        fillRect(cx + 1 * textSize + c * textSize, cy + 1 * textSize + r * textSize, textSize, textSize, WHITE);
-  cx += 6 * textSize;
+// Packs the glyphs above into the library's font layout: 5 columns per
+// character, low bit at the top, one blank pixel above and to the left.
+static bool fillFont() {
+  for (int c = 0; c < 128; c++) {
+    const char* g = glyph(c);
+    for (int i = 0; i < 15; i++)
+      if (g[i] == '1') Arduboy2::font5x7[c * 5 + 1 + i % 3] |= 2 << (i / 3);
+  }
+  return true;
 }
+static bool fontReady = fillFont();
 
 #include "../ZabArduMaze/ZabArduMaze.ino"
 
@@ -68,7 +72,7 @@ static void screenshot(const char* name) {
   fprintf(f, "P5\n128 64\n255\n");
   for (int y = 0; y < 64; y++)
     for (int x = 0; x < 128; x++) {
-      uint8_t v = arduboy.pix[y][x] ? 255 : 0;
+      uint8_t v = arduboy.getPixel(x, y) ? 255 : 0;
       if (mockInverted) v = 255 - v;
       fputc(v, f);
     }
@@ -111,9 +115,150 @@ static int stepToStairs() {
 
 static const uint8_t DIR_BTN[4] = { UP_BUTTON, RIGHT_BUTTON, DOWN_BUTTON, LEFT_BUTTON };
 
+static int failures = 0;
+#define EXPECT(cond, what) \
+  do { if (!(cond)) { failures++; printf("FAIL: %s\n", what); } } while (0)
+
+static bool ledIs(uint8_t r, uint8_t g, uint8_t b) {
+  return mockLed[0] == r && mockLed[1] == g && mockLed[2] == b;
+}
+
+// A fresh run in ST_PLAY on an empty floor with no enemies or items.
+static void openFloor() {
+  difficulty = 1;
+  startRun();
+  frame(0);
+  press(A_BUTTON);              // skip the intro
+  enemiesClear();
+  memset(items, 0, sizeof(items));
+  for (int y = 1; y < MAP_H - 1; y++)
+    for (int x = 1; x < MAP_W - 1; x++) setTile(x, y, T_FLOOR);
+  player.x = player.y = 15;
+  game.floor.stairsX = game.floor.stairsY = 1;
+}
+
+// Screen's fast drawing against the plain pixel-by-pixel way, at random
+// positions including partly and fully off screen.
+static void testScreen() {
+  uint8_t before[1024], fast[1024], bmp[8];
+  long wrong = 0;
+  for (int n = 0; n < 60000; n++) {
+    for (int i = 0; i < 1024; i++) before[i] = rand();
+    memcpy(Arduboy2::sBuffer, before, 1024);
+    int16_t x = rand() % 180 - 25, y = rand() % 100 - 18;
+    uint8_t w = rand() % 140, h = rand() % 80, mode = n % 5;
+    for (int i = 0; i < 8; i++) bmp[i] = rand();
+    if (mode < 3) arduboy.tile(x, y, bmp, mode);
+    else if (mode == 3) arduboy.fillRect(x, y, w, h, n & 8 ? WHITE : BLACK);
+    else { arduboy.setCursor(x, y); arduboy.write('A' + n % 26); }
+    memcpy(fast, Arduboy2::sBuffer, 1024);
+
+    memcpy(Arduboy2::sBuffer, before, 1024);
+    if (mode < 3) {
+      for (int i = 0; i < 8; i++)
+        for (int j = 0; j < 8; j++) {
+          bool on = bmp[i] & (1 << j);
+          if (mode == BLEND_INVERT) on = !on;
+          if (on || mode != BLEND_OVER) Arduboy2::drawPixel(x + i, y + j, on);
+        }
+    } else if (mode == 3) {
+      Arduboy2::fillRect(x, y, w, h, n & 8 ? WHITE : BLACK);
+    } else {
+      arduboy.setCursor(x, y);
+      arduboy.Arduboy2::write('A' + n % 26);
+    }
+    if (memcmp(fast, Arduboy2::sBuffer, 1024)) wrong++;
+  }
+  EXPECT(!wrong, "fast drawing matches pixel-by-pixel drawing");
+}
+
+// Bugs found in the code review, each kept fixed by a check.
+static void testReviewFixes() {
+  // A button that goes down just after the poll counts once, next frame.
+  openFloor();
+  repeatTimer = 1;
+  mockMidFrame = RIGHT_BUTTON;
+  frame(0);
+  frame(RIGHT_BUTTON);
+  frame(0);
+  EXPECT(player.x == 16, "one press just after the poll moves one tile");
+
+  // Hurt by your own bomb: the LED shows red, not the explosion's orange.
+  openFloor();
+  press(A_BUTTON);
+  for (int i = 0; i < 3; i++) press(B_BUTTON);
+  EXPECT(player.hp == MAX_HP - 1, "own bomb hurts");
+  frame(0);
+  EXPECT(ledIs(255, 0, 0), "red LED when a bomb hurts you");
+
+  // The hunter banner and the pickup toast don't follow you downstairs.
+  openFloor();
+  fbHunter();
+  fbPickup(U_WIDE);
+  game.floor.stairsX = 16;
+  game.floor.stairsY = 15;
+  press(RIGHT_BUTTON);
+  uint8_t type;
+  EXPECT(state == ST_INTRO && game.depth == 2, "went downstairs");
+  EXPECT(!fbBanner() && !fbToast(type), "banner and toast end at the stairs");
+
+  // The deepest floor is 255: the depth must not wrap to 0.
+  openFloor();
+  game.depth = 255;
+  handleTurn(TURN_DESCEND);
+  EXPECT(game.depth == 255, "depth stops at 255");
+
+  // The red death light stays on for a moment.
+  openFloor();
+  player.hp = 1;
+  press(A_BUTTON);
+  for (int i = 0; i < 3; i++) press(B_BUTTON);
+  EXPECT(state == ST_DEAD, "own bomb kills");
+  for (int i = 0; i < 8; i++) frame(0);
+  EXPECT(ledIs(255, 0, 0), "red LED on the death screen");
+  for (int i = 0; i < 30; i++) frame(0);
+  EXPECT(ledIs(0, 0, 0), "death LED goes off again");
+
+  // With a suspended run, A on the MODE and SOUND rows must not replace it.
+  for (uint8_t row = 1; row <= 3; row += 2) {
+    openFloor();
+    uint16_t runs = save.runs;
+    state = ST_TITLE;           // as after switching off and on
+    menu = row;
+    frame(0);
+    press(A_BUTTON);
+    EXPECT(save.runs == runs, "A on MODE or SOUND keeps the suspended run");
+  }
+
+  // A and B together on CONTINUE resume the run; they must not also start one.
+  {
+    openFloor();
+    uint16_t runs = save.runs;
+    state = ST_TITLE;
+    menu = ROW_START;
+    frame(0);
+    frame(A_BUTTON | B_BUTTON);
+    EXPECT(state == ST_INTRO && save.runs == runs, "A+B on CONTINUE keeps the suspended run");
+    frame(0);
+  }
+
+  // A damaged save is not offered.
+  openFloor();
+  player.hp = 200;
+  runSaveWrite();
+  EXPECT(!runSaveDepth(), "save with 200 hearts refused");
+  player.hp = 3;
+  player.upg[U_CAP] = 99;
+  runSaveWrite();
+  EXPECT(!runSaveDepth(), "save with 99 bombs refused");
+  runSaveClear();
+  state = ST_TITLE;
+  menu = 0;
+  frame(0);
+}
+
 int main() {
   srand(1);
-  Arduboy2::self = &arduboy;
   setup();
   seed = 0xBEEF;   // fixed seed so screenshots are repeatable
 
@@ -226,6 +371,9 @@ int main() {
   frame(0);
   if (state != ST_TITLE || runSaveDepth()) { printf("FAIL: quit (state %d, save %d)\n", state, runSaveDepth()); return 1; }
   printf("best depth saved: %d, runs %d\n", save.best[1], save.runs);
+  testReviewFixes();
+  testScreen();
+  if (failures) { printf("SIM: %d FAILED\n", failures); return 1; }
   printf("SIM PASSED\n");
   return 0;
 }
