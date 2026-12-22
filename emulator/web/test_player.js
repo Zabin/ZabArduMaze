@@ -55,6 +55,44 @@ const path = require('path');
   }
   await snap('web_moved');
 
+  // Phone layouts: everything in view and nothing wider than the screen.
+  const fits = [];
+  for (const [name, width, height] of [['portrait', 390, 780], ['landscape', 780, 360]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(400);
+    await snap('web_' + name);
+    const bad = await page.evaluate(() => {
+      const out = [...document.querySelectorAll('#screen,.dpad,.ab')].filter(e => {
+        const r = e.getBoundingClientRect();
+        return r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight;
+      }).map(e => e.id || e.className);
+      if (document.documentElement.scrollWidth > innerWidth) out.push('page too wide');
+      return out.join();
+    });
+    if (bad) fits.push(name + ': ' + bad);
+  }
+
+  // Real touches, as on a phone: a long press, a slide, two fingers, and a
+  // touch the phone takes away. Nothing may stay held or become selected.
+  const phone = await browser.newPage({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
+  await phone.goto('file://' + page_path);
+  await phone.waitForSelector('#loading', { state: 'detached', timeout: 30000 });
+  const cdp = await phone.context().newCDPSession(phone);
+  const spot = async (sel, id) => { const r = await phone.locator(sel).boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, id }; };
+  const touch = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const held = () => phone.evaluate(() => [...document.querySelectorAll('.btn.on')].map(b => b.dataset.k).join() + '/' + getSelection().toString());
+  const L = await spot('[data-k=ArrowLeft]', 0), R = await spot('[data-k=ArrowRight]', 0), A = await spot('[data-k=KeyA]', 1);
+  const taps = [];
+  await touch('touchStart', [L]); await phone.waitForTimeout(900); taps.push(await held());
+  await touch('touchMove', [R]); taps.push(await held());
+  await touch('touchStart', [R, A]); taps.push(await held());
+  await touch('touchEnd', [R]);   // lifts the D-pad finger; A stays held
+  taps.push(await held());
+  await touch('touchCancel', []); taps.push(await held());
+  await touch('touchStart', [L]); await phone.evaluate(() => window.dispatchEvent(new Event('blur'))); taps.push(await held());
+  await touch('touchEnd', []); taps.push(await held());
+  await phone.close();
+
   const status = await page.locator('#status').textContent();
   await browser.close();
 
@@ -62,6 +100,9 @@ const path = require('path');
   if (title.equals(intro)) fail.push('keyboard A did not change the screen');
   if (intro.equals(play)) fail.push('on-screen A did not change the screen');
   if (!/ZabArduMaze\.hex/.test(status)) fail.push('status does not show the game: ' + status);
+  const want = 'ArrowLeft/|ArrowRight/|ArrowRight,KeyA/|KeyA/|/|/|/';
+  if (taps.join('|') !== want) fail.push('touches gave ' + taps.join('|') + '\n  instead of ' + want);
+  if (fits.length) fail.push('phone layout: ' + fits.join('; '));
   if (errors.length) fail.push('console errors:\n  ' + errors.join('\n  '));
   if (fail.length) { console.log('FAIL\n' + fail.join('\n')); process.exit(1); }
   console.log('player test PASSED (status: ' + status.trim() + ')');

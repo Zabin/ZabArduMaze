@@ -56,14 +56,37 @@ kbd{font:600 13px ui-monospace,monospace;background:var(--bg);border:1px solid v
 .note{font-size:13px;color:var(--muted);margin:14px 0 0}
 .note a{color:inherit}
 .loading{position:absolute;inset:0;display:grid;place-items:center;color:#8f969b;font:500 14px "Chakra Petch",sans-serif}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.device{touch-action:none}
+.dpad,.ab{touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.tip{display:none}
 @media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:420px){.device{padding:14px 12px 18px;border-radius:20px}.bezel{padding:8px}.dpad{grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,44px)}.ab .btn{width:54px;height:54px}}
+@media(max-width:600px){
+  .wrap{padding:12px 10px}h1{font-size:24px}.lede{display:none}
+  .device{padding:12px 10px 20px;border-radius:20px}.bezel{padding:6px}
+  .pads{margin-top:16px;padding:0}
+  .dpad{grid-template-columns:repeat(3,min(56px,15vw));grid-template-rows:repeat(3,min(56px,15vw))}
+  .ab{gap:12px}.ab .btn{width:min(68px,18vw);height:min(68px,18vw)}
+  .tip{display:block;margin:0 4px 10px;font-size:14px;color:var(--muted)}
+}
+/* A phone held sideways: only the console, one thumb each side. */
+@media(orientation:landscape) and (max-height:500px){
+  h1,.lede,.panel,.top,.tip{display:none}
+  .wrap{padding:0;max-width:none}.grid{display:block}
+  .device{height:100dvh;border-radius:0;padding:6px 10px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px}
+  .pads{display:contents}
+  .bezel{grid-area:1/2;padding:6px;max-width:calc((100dvh - 24px)*2);width:100%;justify-self:center}
+  .dpad{grid-area:1/1;grid-template-columns:repeat(3,min(56px,8vw));grid-template-rows:repeat(3,min(72px,11vw))}
+  .ab{grid-area:1/3;flex-direction:column-reverse;gap:16px;transform:none}
+  .ab .btn{width:min(84px,12vw);height:min(84px,12vw)}.ab .b{margin:0}
+}
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>ZabArduMaze on a real AVR emulator</h1>
   <p class="lede">The compiled game, cycle by cycle on an emulated ATmega32u4, using the Ardens emulator. Drop in any other Arduboy .hex to test it the same way.</p>
+  <p class="tip">Turn the phone sideways for a bigger screen. Your thumb can slide across the pad.</p>
   <div class="grid">
     <section class="device" aria-label="Emulated Arduboy">
       <div class="top"><span>ARDUBOY</span><span class="led" id="led" title="RGB LED"></span></div>
@@ -167,14 +190,68 @@ var GAME_HEX = "__GAME_HEX__";
     const ev = new KeyboardEvent(type, { code, key: KEYNAMES[code] || code, keyCode: KEYCODES[code], which: KEYCODES[code], bubbles: true });
     window.dispatchEvent(ev);
   }
-  document.querySelectorAll('.btn[data-k]').forEach(btn => {
-    const code = btn.dataset.k;
-    const up = () => { if (btn.classList.contains('on')) { btn.classList.remove('on'); sendKey('keyup', code); } };
-    btn.addEventListener('pointerdown', e => { e.preventDefault(); btn.setPointerCapture(e.pointerId); btn.classList.add('on'); sendKey('keydown', code); });
-    btn.addEventListener('pointerup', up);
-    btn.addEventListener('pointercancel', up);
-    btn.addEventListener('lostpointercapture', up);
-  });
+  // Each finger holds a set of keys, worked out from where it is, so a thumb
+  // can slide across the pad and two fingers can hold two buttons.
+  const fingers = new Map();
+  let held = new Set();
+  function sync() {
+    const now = new Set([...fingers.values()].flat());
+    for (const k of held) if (!now.has(k)) sendKey('keyup', k);
+    for (const k of now) if (!held.has(k)) sendKey('keydown', k);
+    held = now;
+    document.querySelectorAll('.btn[data-k]').forEach(b => b.classList.toggle('on', now.has(b.dataset.k)));
+  }
+  function padKeys(el, x, y) {          // the D-pad: 4 ways from its middle
+    const r = el.getBoundingClientRect();
+    const dx = (x - r.left) / r.width - .5, dy = (y - r.top) / r.height - .5;
+    if (Math.hypot(dx, dy) < .06) return [];
+    if (Math.abs(dx) > Math.abs(dy)) return [dx < 0 ? 'ArrowLeft' : 'ArrowRight'];
+    return [dy < 0 ? 'ArrowUp' : 'ArrowDown'];
+  }
+  function abKeys(el, x, y) {           // A or B, whichever is nearer
+    let best = null, bd = 1e9;
+    el.querySelectorAll('.btn').forEach(b => {
+      const r = b.getBoundingClientRect(), d = Math.hypot(x - r.left - r.width / 2, y - r.top - r.height / 2);
+      if (d < bd) { bd = d; best = b.dataset.k; }
+    });
+    return [best];
+  }
+  const pads = [[document.querySelector('.dpad'), padKeys], [document.querySelector('.ab'), abKeys]];
+  const letGo = () => { fingers.clear(); sync(); };
+
+  // Touch: every event brings the list of all fingers on the screen, so the
+  // held buttons are worked out afresh each time. Nothing can stay stuck if
+  // the phone takes a touch away. preventDefault stops the long press that
+  // selects text or opens a menu.
+  const device = document.querySelector('.device');
+  function touches(e) {
+    if (!$('screen').contains(e.target) && e.cancelable) e.preventDefault();
+    fingers.clear();
+    for (const t of e.touches)
+      for (const [el, keys] of pads)
+        if (el.contains(t.target)) fingers.set(t.identifier, keys(el, t.clientX, t.clientY));
+    sync();
+  }
+  for (const t of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) device.addEventListener(t, touches, { passive: false });
+  for (const t of ['touchend', 'touchcancel']) window.addEventListener(t, e => { if (!e.touches.length) letGo(); });
+
+  // Mouse and pen.
+  for (const [el, keys] of pads) {
+    const on = e => { fingers.set('mouse', keys(el, e.clientX, e.clientY)); sync(); };
+    el.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'touch') return;
+      e.preventDefault();
+      el.setPointerCapture(e.pointerId);
+      on(e);
+    });
+    el.addEventListener('pointermove', e => { if (fingers.has('mouse')) on(e); });
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'])
+      el.addEventListener(t, e => { if (e.pointerType !== 'touch') letGo(); });
+  }
+  window.addEventListener('blur', letGo);
+  window.addEventListener('pagehide', letGo);
+  document.addEventListener('visibilitychange', letGo);
+  for (const t of ['selectstart', 'contextmenu', 'dragstart']) document.addEventListener(t, e => e.preventDefault());
 
   $('restart').addEventListener('click', () => loadFile('ZabArduMaze.hex', gameBytes));
   $('pick').addEventListener('click', () => $('file').click());
