@@ -1,8 +1,8 @@
 // Smoke test for the bundled browser player in headless Chromium.
 //   node emulator/web/test_player.js build/web/zabardumaze-emulator.html [shots_dir]
 // Boots the page, waits for the game's title screen, starts a run with the
-// keyboard and with the on-screen A button, and fails on console errors or
-// if the screen never changes.
+// on-screen A button, pauses it with the keyboard, and fails on console errors
+// or if the screen does not follow.
 const { chromium } = require('playwright');
 const path = require('path');
 
@@ -22,7 +22,6 @@ const path = require('path');
 
   const snap = async name => {
     await page.screenshot({ path: path.join(shots, name + '.png') });
-    return canvas.screenshot();
   };
 
   // Arduboy2 boot logo: headless Chromium can run the emulator slower than
@@ -35,19 +34,50 @@ const path = require('path');
     if (cur.equals(prev)) break;
     prev = cur;
   }
-  const title = await snap('web_title');
+  await snap('web_title');
 
-  await page.keyboard.press('a', { delay: 150 }); // START (held long enough for a frame)
-  await page.waitForTimeout(1500);              // floor generation + intro
-  const intro = await snap('web_intro');
+  const shot = () => canvas.screenshot();
+  // The emulated display fades, so two shots are never equal byte for byte:
+  // compare which pixels are lit. Returns how many differ, per thousand.
+  const differ = (a, b) => page.evaluate(async shots => {
+    const [p, q] = await Promise.all(shots.map(async b64 => {
+      const im = new Image();
+      im.src = 'data:image/png;base64,' + b64;
+      await im.decode();
+      const c = document.createElement('canvas');
+      c.width = im.width; c.height = im.height;
+      const g = c.getContext('2d');
+      g.drawImage(im, 0, 0);
+      return g.getImageData(0, 0, c.width, c.height).data;
+    }));
+    let n = 0;
+    for (let i = 0; i < p.length; i += 4) n += (p[i] > 127) !== (q[i] > 127);
+    return n * 4000 / p.length;
+  }, [a, b].map(x => x.toString('base64')));
 
-  // The on-screen A button skips the intro.
-  const btnA = page.locator('.btn[data-k=KeyA]');
-  await btnA.dispatchEvent('pointerdown', { pointerId: 1 });
+  // The title stays until a button is pressed, so leaving it shows that the
+  // on-screen buttons reach the game. (The intro won't do: it moves on by
+  // itself.) Holding B on the keyboard opens the full-screen pause map.
+  const title = await shot();
+  await page.waitForTimeout(500);
+  const title2 = await shot();
+  const a = await page.locator('.btn[data-k=KeyA]').boundingBox();
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();                      // START
   await page.waitForTimeout(150);
-  await btnA.dispatchEvent('pointerup', { pointerId: 1 });
-  await page.waitForTimeout(800);
-  const play = await snap('web_play');
+  await page.mouse.up();
+  await page.waitForTimeout(1500);              // floor generation + intro
+  const started = await shot();
+  await snap('web_intro');
+  await page.waitForTimeout(3000);              // the intro moves on by itself
+  await snap('web_play');
+  const play = await shot();
+  await page.keyboard.down('s');
+  await page.waitForTimeout(1500);
+  const paused = await shot();
+  await page.keyboard.up('s');
+  await page.waitForTimeout(500);
+  const moved = { noise: await differ(title, title2), start: await differ(title2, started), pause: await differ(play, paused) };
 
   for (const k of ['ArrowRight', 'ArrowDown', 'ArrowLeft']) {
     await page.keyboard.press(k, { delay: 150 });
@@ -97,13 +127,14 @@ const path = require('path');
   await browser.close();
 
   const fail = [];
-  if (title.equals(intro)) fail.push('keyboard A did not change the screen');
-  if (intro.equals(play)) fail.push('on-screen A did not change the screen');
+  if (moved.noise > 100) fail.push('the title changed with no button pressed');
+  if (moved.start < 120) fail.push('on-screen A did not start the game');
+  if (moved.pause < 120) fail.push('holding B on the keyboard did not open the pause map');
   if (!/ZabArduMaze\.hex/.test(status)) fail.push('status does not show the game: ' + status);
   const want = 'ArrowLeft/|ArrowRight/|ArrowRight,KeyA/|KeyA/|/|/|/';
   if (taps.join('|') !== want) fail.push('touches gave ' + taps.join('|') + '\n  instead of ' + want);
   if (fits.length) fail.push('phone layout: ' + fits.join('; '));
   if (errors.length) fail.push('console errors:\n  ' + errors.join('\n  '));
-  if (fail.length) { console.log('FAIL\n' + fail.join('\n')); process.exit(1); }
-  console.log('player test PASSED (status: ' + status.trim() + ')');
+  if (fail.length) { console.log('FAIL\n' + fail.join('\n') + '\nscreen changes ' + JSON.stringify(moved)); process.exit(1); }
+  console.log('player test PASSED (status: ' + status.trim() + '; screen changes ' + JSON.stringify(moved) + ')');
 })().catch(e => { console.log('FAIL', e); process.exit(1); });
