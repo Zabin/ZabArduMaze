@@ -24,11 +24,6 @@ static uint8_t timer;              // intro timer
 static uint8_t repeatTimer;        // held-direction repeat
 static uint8_t bHeld;              // frames B has been held
 static bool newBest;
-// Title ignores buttons until all are up. Quitting with A+B could
-// otherwise start a run: pressed() reads the pins live, justPressed() the
-// state polled at the start of the frame, so an A that went down mid-frame
-// quits the pause and then counts as a fresh press on the title.
-static bool titleWait;
 static uint16_t mapSeed;           // seed of the floor behind the title (0 = redraw)
 
 #define HOLD_PAUSE 30
@@ -41,6 +36,11 @@ static uint16_t randomSeed16() {
 
 // ---------------------------------------------------------------- input
 
+// Is this button down, in the state polled at the start of the frame? Use
+// this, not arduboy.pressed(): that reads the pins again, so a button that
+// goes down mid-frame would count here now and in justPressed() next frame.
+static bool held(uint8_t button) { return arduboy.currentButtonState & button; }
+
 // Returns a direction on press, then repeats while held. NONE otherwise.
 static uint8_t readDirection() {
   static const uint8_t BTN[4] = { UP_BUTTON, RIGHT_BUTTON, DOWN_BUTTON, LEFT_BUTTON };
@@ -51,7 +51,7 @@ static uint8_t readDirection() {
     }
   }
   for (uint8_t d = 0; d < 4; d++) {
-    if (arduboy.pressed(BTN[d])) {
+    if (held(BTN[d])) {
       if (--repeatTimer == 0) {
         repeatTimer = 7;
         return d;
@@ -99,7 +99,7 @@ static void recordDepth() {
 
 static void handleTurn(uint8_t result) {
   if (result == TURN_DESCEND) {
-    game.depth++;
+    if (game.depth < 255) game.depth++;   // floor 255 leads to floor 255
     recordDepth();
     worldNewFloor();
     runSaveWrite();   // save point: switch off now and CONTINUE from here
@@ -110,7 +110,6 @@ static void handleTurn(uint8_t result) {
     recordDepth();
     fbReset();
     fbDeath();
-    arduboy.setRGBled(255, 0, 0);
     timer = 0;
     state = ST_DEAD;
   }
@@ -129,11 +128,12 @@ static void titleInput(uint8_t saved) {
     if (arduboy.audio.enabled()) arduboy.audio.off(); else arduboy.audio.on();
     arduboy.audio.saveOnOff();
   }
-  // With a suspended run, the first row is CONTINUE: A resumes it, B drops
-  // it and starts a new run with the settings below.
+  // With a suspended run, the first row is CONTINUE: B there drops it and
+  // starts a new run with the settings below. That is the only way to drop
+  // it here, so A resumes it from every row but SEED.
   if (arduboy.justPressed(A_BUTTON)) {
     if (menu == 2) seed = randomSeed16();   // A on the seed: new random seed
-    else if (saved && menu == 0) continueRun();
+    else if (saved) continueRun();
     else startRun();
   }
   if (saved && menu == 0 && arduboy.justPressed(B_BUTTON)) startRun();
@@ -141,9 +141,8 @@ static void titleInput(uint8_t saved) {
 }
 
 static void updateTitle() {
-  if (titleWait && !arduboy.buttonsState()) titleWait = false;
   uint8_t saved = runSaveDepth();
-  if (!titleWait) titleInput(saved);
+  titleInput(saved);
   if (state != ST_TITLE) return;   // a run started
 
   // Behind the menu: the first floor of the seed shown, so changing the
@@ -209,7 +208,7 @@ static void updatePlay() {
   uint8_t result = TURN_NONE;
 
   // B: tap to wait or detonate, hold to pause.
-  if (arduboy.pressed(B_BUTTON)) {
+  if (held(B_BUTTON)) {
     if (bHeld < 255) bHeld++;
     if (bHeld == HOLD_PAUSE) state = ST_PAUSE;
   } else {
@@ -234,11 +233,10 @@ static bool pauseMap;
 static void updatePause() {
   if (arduboy.justPressed(DOWN_BUTTON)) pauseMap = !pauseMap;
   drawPause(pauseMap);
-  if (arduboy.pressed(A_BUTTON) && arduboy.pressed(B_BUTTON)) {
+  if (held(A_BUTTON) && held(B_BUTTON)) {
     runSaveClear();   // quitting ends the run, like dying
     fbReset();
     state = ST_TITLE;
-    titleWait = true;
     mapSeed = 0;
     return;
   }
@@ -266,13 +264,11 @@ static void updateDead() {
   arduboy.setCursor(0, 57);
   arduboy.print(F("A:TITLE  B:RETRY"));
 
-  if (++timer == 20) arduboy.setRGBled(0, 0, 0);
-  if (timer < 30) return;   // ignore buttons briefly so a held key does not skip
+  if (++timer < 30) return;   // ignore buttons briefly so a held key does not skip
   if (timer > 200) timer = 30;
   if (arduboy.justPressed(A_BUTTON)) {
     seed = randomSeed16();
     state = ST_TITLE;
-    titleWait = true;
     mapSeed = 0;
   } else if (arduboy.justPressed(B_BUTTON)) {
     startRun();   // same seed again

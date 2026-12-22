@@ -248,7 +248,8 @@ static bool unlocked(uint8_t type) {
 void spawnFloorEnemies() {
   if (!game.difficulty) return;   // free play
 
-  uint8_t count = (2 + game.depth / 2) * game.difficulty;
+  uint16_t raw = (2 + game.depth / 2) * game.difficulty;
+  uint16_t count = raw;
   if (game.floor.modifier == MOD_CROWDED) count += count / 2 + 1;
   if (game.floor.modifier == MOD_QUIET) count /= 2;
   if (count > MAX_SPAWN) count = MAX_SPAWN;
@@ -256,8 +257,7 @@ void spawnFloorEnemies() {
   // Past the cap the count stops growing, so enemies get tougher instead:
   // 5% more of them have an extra HP for every enemy over the cap the
   // depth would give (at most half). 1X from depth 18, 2X from depth 8.
-  uint8_t raw = (2 + game.depth / 2) * game.difficulty;
-  uint8_t toughPct = raw > MAX_SPAWN ? (raw - MAX_SPAWN) * 5 : 0;
+  uint16_t toughPct = raw > MAX_SPAWN ? (raw - MAX_SPAWN) * 5 : 0;
   if (toughPct > 50) toughPct = 50;
 
   uint8_t pool[E_COUNT], poolLen = 0;

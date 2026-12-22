@@ -7,7 +7,7 @@
 #include <vector>
 #include <string>
 
-uint8_t mockButtons, mockLed[3];
+uint8_t mockButtons, mockMidFrame, mockLed[3];
 bool mockInverted;
 int mockTones;
 MockEEPROM EEPROM;
@@ -110,6 +110,101 @@ static int stepToStairs() {
 }
 
 static const uint8_t DIR_BTN[4] = { UP_BUTTON, RIGHT_BUTTON, DOWN_BUTTON, LEFT_BUTTON };
+
+static int failures = 0;
+#define EXPECT(cond, what) \
+  do { if (!(cond)) { failures++; printf("FAIL: %s\n", what); } } while (0)
+
+static bool ledIs(uint8_t r, uint8_t g, uint8_t b) {
+  return mockLed[0] == r && mockLed[1] == g && mockLed[2] == b;
+}
+
+// A fresh run in ST_PLAY on an empty floor with no enemies or items.
+static void openFloor() {
+  difficulty = 1;
+  startRun();
+  frame(0);
+  press(A_BUTTON);              // skip the intro
+  enemiesClear();
+  memset(items, 0, sizeof(items));
+  for (int y = 1; y < MAP_H - 1; y++)
+    for (int x = 1; x < MAP_W - 1; x++) setTile(x, y, T_FLOOR);
+  player.x = player.y = 15;
+  game.floor.stairsX = game.floor.stairsY = 1;
+}
+
+// Bugs found in the code review, each kept fixed by a check.
+static void testReviewFixes() {
+  // A button that goes down just after the poll counts once, next frame.
+  openFloor();
+  repeatTimer = 1;
+  mockMidFrame = RIGHT_BUTTON;
+  frame(0);
+  frame(RIGHT_BUTTON);
+  frame(0);
+  EXPECT(player.x == 16, "one press just after the poll moves one tile");
+
+  // Hurt by your own bomb: the LED shows red, not the explosion's orange.
+  openFloor();
+  press(A_BUTTON);
+  for (int i = 0; i < 3; i++) press(B_BUTTON);
+  EXPECT(player.hp == MAX_HP - 1, "own bomb hurts");
+  frame(0);
+  EXPECT(ledIs(255, 0, 0), "red LED when a bomb hurts you");
+
+  // The hunter banner and the pickup toast don't follow you downstairs.
+  openFloor();
+  fbHunter();
+  fbPickup(U_WIDE);
+  game.floor.stairsX = 16;
+  game.floor.stairsY = 15;
+  press(RIGHT_BUTTON);
+  uint8_t type;
+  EXPECT(state == ST_INTRO && game.depth == 2, "went downstairs");
+  EXPECT(!fbBanner() && !fbToast(type), "banner and toast end at the stairs");
+
+  // The deepest floor is 255: the depth must not wrap to 0.
+  openFloor();
+  game.depth = 255;
+  handleTurn(TURN_DESCEND);
+  EXPECT(game.depth == 255, "depth stops at 255");
+
+  // The red death light stays on for a moment.
+  openFloor();
+  player.hp = 1;
+  press(A_BUTTON);
+  for (int i = 0; i < 3; i++) press(B_BUTTON);
+  EXPECT(state == ST_DEAD, "own bomb kills");
+  for (int i = 0; i < 8; i++) frame(0);
+  EXPECT(ledIs(255, 0, 0), "red LED on the death screen");
+  for (int i = 0; i < 30; i++) frame(0);
+  EXPECT(ledIs(0, 0, 0), "death LED goes off again");
+
+  // With a suspended run, A on the MODE and SOUND rows must not replace it.
+  for (uint8_t row = 1; row <= 3; row += 2) {
+    openFloor();
+    uint16_t runs = save.runs;
+    state = ST_TITLE;           // as after switching off and on
+    menu = row;
+    frame(0);
+    press(A_BUTTON);
+    EXPECT(save.runs == runs, "A on MODE or SOUND keeps the suspended run");
+  }
+
+  // A damaged save is not offered.
+  openFloor();
+  player.hp = 200;
+  runSaveWrite();
+  EXPECT(!runSaveDepth(), "save with 200 hearts refused");
+  player.hp = 3;
+  player.upg[U_CAP] = 99;
+  runSaveWrite();
+  EXPECT(!runSaveDepth(), "save with 99 bombs refused");
+  runSaveClear();
+  state = ST_TITLE;
+  menu = 0;
+  frame(0);
+}
 
 int main() {
   srand(1);
@@ -226,6 +321,8 @@ int main() {
   frame(0);
   if (state != ST_TITLE || runSaveDepth()) { printf("FAIL: quit (state %d, save %d)\n", state, runSaveDepth()); return 1; }
   printf("best depth saved: %d, runs %d\n", save.best[1], save.runs);
+  testReviewFixes();
+  if (failures) { printf("SIM: %d FAILED\n", failures); return 1; }
   printf("SIM PASSED\n");
   return 0;
 }

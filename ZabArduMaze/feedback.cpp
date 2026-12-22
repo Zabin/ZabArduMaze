@@ -95,9 +95,13 @@ void fbPickup(uint8_t type) {
   toastType = type;
   toastFrames = TOAST_FRAMES;
 }
-void fbStairs() { led(0, 64, 255, 20); playTune(TUNE_STAIRS); }
+void fbStairs() {
+  led(0, 64, 255, 20);
+  playTune(TUNE_STAIRS);
+  bannerFrames = toastFrames = 0;   // they belong to the floor left behind
+}
 void fbTitle() { playTune(TUNE_TITLE); }
-void fbDeath() { playTune(TUNE_DEATH); }
+void fbDeath() { led(255, 0, 0, 20); playTune(TUNE_DEATH); }
 
 // Hunter warning: a low growl and a dim purple pulse.
 void fbHunterSoon() { led(80, 0, 120, 20); sound(hz(110), 20); }

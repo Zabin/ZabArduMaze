@@ -186,13 +186,19 @@ static void explode(uint8_t i) {
   }
 }
 
+// Two explosions in one turn (remote, then a fuse running out) share the
+// overlay, so only the first one clears it.
+static bool blastThisTurn;
+void bombsNewTurn() { blastThisTurn = false; }
+
 static void resolveExplosions() {
   if (!queueLen) return;
-  memset(blastBits, 0, sizeof(scratch));
+  if (!blastThisTurn) memset(blastBits, 0, sizeof(scratch));
+  blastThisTurn = true;
+  fbBlast();   // first, so that a hit on the player turns the LED red
   for (uint8_t qi = 0; qi < queueLen; qi++) explode(queue[qi]);
   queueLen = 0;
   placeDrops();
-  fbBlast();
 }
 
 void tickBombs() {

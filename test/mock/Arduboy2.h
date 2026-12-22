@@ -23,7 +23,8 @@
 long random(long lo, long hi);
 long random(long hi);
 
-extern uint8_t mockButtons;     // set by the sim each frame
+extern uint8_t mockButtons;     // the pins, set by the sim each frame
+extern uint8_t mockMidFrame;    // pins change by this XOR just after the next poll
 extern uint8_t mockLed[3];
 extern bool mockInverted;
 extern int mockTones;
@@ -51,7 +52,7 @@ class Arduboy2 {
   uint8_t pix[64][128];
   uint16_t frameCount = 0;
   Arduboy2Audio audio;
-  uint8_t cur = 0, prev = 0;
+  uint8_t currentButtonState = 0, previousButtonState = 0;
   int16_t cx = 0, cy = 0;
   uint8_t textSize = 1;
 
@@ -60,11 +61,18 @@ class Arduboy2 {
   void initRandomSeed() {}
   static unsigned long generateRandomSeed() { return 0xD4C3; }
   bool nextFrame() { frameCount++; return true; }
-  void pollButtons() { prev = cur; cur = mockButtons; }
-  bool pressed(uint8_t b) { return (cur & b) == b; }
+  // As in the real library: pressed() and buttonsState() read the pins,
+  // justPressed() and justReleased() compare the last two polls.
+  void pollButtons() {
+    previousButtonState = currentButtonState;
+    currentButtonState = mockButtons;
+    mockButtons ^= mockMidFrame;
+    mockMidFrame = 0;
+  }
+  bool pressed(uint8_t b) { return (mockButtons & b) == b; }
   uint8_t buttonsState() { return mockButtons; }
-  bool justPressed(uint8_t b) { return (cur & b) && !(prev & b); }
-  bool justReleased(uint8_t b) { return !(cur & b) && (prev & b); }
+  bool justPressed(uint8_t b) { return (currentButtonState & b) && !(previousButtonState & b); }
+  bool justReleased(uint8_t b) { return !(currentButtonState & b) && (previousButtonState & b); }
   void clear() { memset(pix, 0, sizeof(pix)); }
   void display() {}
   void setRGBled(uint8_t r, uint8_t g, uint8_t b) { mockLed[0] = r; mockLed[1] = g; mockLed[2] = b; }

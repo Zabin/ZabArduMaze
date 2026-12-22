@@ -24,4 +24,4 @@ bool fbBanner();              // draw the "something stirs" banner this frame
 #define TOAST_FRAMES 80
 uint8_t fbToast(uint8_t& type); // frames left of the pickup toast (0 = none), and its item
 void fbTitle();               // title tune
-void fbDeath();               // death tune
+void fbDeath();               // death tune and red LED

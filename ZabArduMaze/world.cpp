@@ -246,6 +246,7 @@ static uint8_t movePlayer(uint8_t dir) {
 uint8_t worldPlayerAction(uint8_t action) {
   if (player.hp == 0) return TURN_DEAD;
   clearEnemyHits();
+  bombsNewTurn();
 
   uint8_t result = TURN_DONE;
   if (action <= A_LEFT) {

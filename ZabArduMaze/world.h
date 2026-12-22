@@ -72,6 +72,7 @@ bool hunterWarning();
 
 // ---------------------------------------------------------------- bombs.cpp
 void bombsClear();
+void bombsNewTurn();                  // call before each player action
 uint8_t bombAt(uint8_t x, uint8_t y);
 uint8_t freeBombSlot();
 uint8_t playerBombCount();            // counts toward the cap
