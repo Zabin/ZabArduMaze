@@ -42,6 +42,13 @@ Arduboy2 library and runs on an original (non-FX) Arduboy. User-facing docs:
     `RUNS=500` for a quick version). Output: `build/mc/report.md` and
     `report.json`. `tools/mc_dashboard.py build/mc` writes the dashboard
     data files.
+  - `tools/playtest_page.py build/mc` (needs matplotlib) rewrites
+    `docs/playtest/`, the playtest dashboard linked from the README.
+    Rerun and commit it after any game or tuning change.
+    README pictures (`docs/img/gameplay.gif`, `screens.png`, `icons/`):
+    `tools/readme_pics.sh`; remake them when the screens, sprites or rules
+    change (the gameplay is a replayed bot run, so a rule change needs a
+    new seed there).
   - `test/mc --escape N` checks how escapable each blast shape is.
   - `test/mc --replay SEED --diff 1 --bot player` traces one run.
   - `--start-upg wide:2` starts runs with stacked upgrades.
@@ -76,6 +83,13 @@ Arduboy2 library and runs on an original (non-FX) Arduboy. User-facing docs:
   stairs, pickup, death, hunter.
 - `sprites.h` is generated: edit the ASCII art in `tools/gen_sprites.py`
   (style rules are at its top), then run `python3 tools/gen_sprites.py`.
+
+## Releases
+- `dist/ZabArduMaze.hex` is the released build the README links to; copy it
+  from `tools/build_hex.sh`'s output when releasing, not on every change.
+  Arduboy2's licence sits beside it because it must go with binaries.
+- Tags are `vX.Y`. Claude sessions can't create GitHub releases (403): give
+  the user a prefilled `releases/new?tag=...` link.
 
 ## Working conventions
 - Branch `claude/bomb-maze`, restarted from `main` after each merge, with a
