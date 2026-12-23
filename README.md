@@ -14,8 +14,8 @@ gives the same floors. It is turn-based: enemies and fuses only move when you do
 - Sound, and an LED that blinks faster as a fuse runs down
 - Runs on the original 2016 Arduboy and the Arduboy FX; no FX chip needed
 
-**[Download ZabArduMaze.hex](https://github.com/Zabin/ZabArduMaze/releases/latest/download/ZabArduMaze.hex)**
-and see [how to install it](#install-on-an-arduboy).
+**Get [ZabArduMaze.hex](dist/ZabArduMaze.hex)** (the download button is at the top
+right of that page) and see [how to install it](#install-on-an-arduboy).
 
 ![Title, a Crowded floor 6, picking up Wide, a blast on floor 10, the hunter arriving, the pause screen, the floor map, CONTINUE and death](docs/img/screens.png)
 
@@ -102,10 +102,8 @@ Use a **data** USB cable (micro-USB on the original). Charge-only cables are
 common and show no serial port at all.
 
 ### Option 1: upload the ready-made `.hex`
-Download
-[ZabArduMaze.hex](https://github.com/Zabin/ZabArduMaze/releases/latest/download/ZabArduMaze.hex)
-from the [latest release](https://github.com/Zabin/ZabArduMaze/releases/latest),
-then use any one of these:
+Download [ZabArduMaze.hex](dist/ZabArduMaze.hex) (version 1.0), then use any one
+of these:
 - **[Arduboy Cloud](https://cloud.arduboy.com/)** in Chrome or Edge: connect
   the Arduboy and flash the `.hex` from the browser.
 - **[Arduboy Python Utilities](https://github.com/MrBlinky/Arduboy-Python-Utilities)**
@@ -184,7 +182,7 @@ the `.hex` with plain `avr-gcc`, the way the Arduino IDE does:
 ```bash
 tools/build_hex.sh ZabArduMaze
 ```
-It lands in `build/ZabArduMaze/ZabArduMaze.hex`.
+It lands in `build/ZabArduMaze/ZabArduMaze.hex`. The released build is in `dist/`.
 
 ## Tests
 The game logic is plain C++, so it builds and runs on a desktop:

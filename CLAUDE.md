@@ -85,10 +85,11 @@ Arduboy2 library and runs on an original (non-FX) Arduboy. User-facing docs:
   (style rules are at its top), then run `python3 tools/gen_sprites.py`.
 
 ## Releases
-- GitHub releases, tags `vX.Y`, with `ZabArduMaze.hex` (from
-  `tools/build_hex.sh`) attached under that exact name: the README links
-  `releases/latest/download/ZabArduMaze.hex`. Attach Arduboy2's
-  `LICENSE.txt` too (its licence asks for it with binaries).
+- `dist/ZabArduMaze.hex` is the released build the README links to; copy it
+  from `tools/build_hex.sh`'s output when releasing, not on every change.
+  Arduboy2's licence sits beside it because it must go with binaries.
+- Tags are `vX.Y`. Claude sessions can't create GitHub releases (403): give
+  the user a prefilled `releases/new?tag=...` link.
 
 ## Working conventions
 - Branch `claude/bomb-maze`, restarted from `main` after each merge, with a
