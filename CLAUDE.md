@@ -45,8 +45,9 @@ Arduboy2 library and runs on an original (non-FX) Arduboy. User-facing docs:
   - `tools/playtest_page.py build/mc` (needs matplotlib) rewrites
     `docs/playtest/`, the playtest dashboard linked from the README.
     Rerun and commit it after any game or tuning change. The README's
-    `docs/img/screens.png` is made by `tools/montage.py` from
-    `make -C test sim` shots; remake it when the screens change.
+    `docs/img/screens.png` is made by `tools/montage.py` from the
+    emulator's `build/shots/` (`make -C emulator test`); remake it when
+    the screens change.
   - `test/mc --escape N` checks how escapable each blast shape is.
   - `test/mc --replay SEED --diff 1 --bot player` traces one run.
   - `--start-upg wide:2` starts runs with stacked upgrades.

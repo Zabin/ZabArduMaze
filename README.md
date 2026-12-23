@@ -5,10 +5,7 @@ A turn-based, seeded, procedurally generated maze roguelike with Bomberman-style
 bombs. Go as deep as you can. Each floor is a new maze generated from the run
 seed, so the same seed always gives the same floors.
 
-![Title, the first floor, a blast, an upgrade picked up, the pause screen and death](docs/img/screens.png)
-
-(Screens from the desktop test build, `make -C test sim`, whose font is a
-little different from the Arduboy's.)
+![Title, a new floor, play, a bomb, its blast, the hunter arriving, pause, CONTINUE and death](docs/img/screens.png)
 
 ## Playtest results
 Bots play thousands of seeded runs through the real game code. The
