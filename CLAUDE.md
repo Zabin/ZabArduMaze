@@ -44,10 +44,11 @@ Arduboy2 library and runs on an original (non-FX) Arduboy. User-facing docs:
     data files.
   - `tools/playtest_page.py build/mc` (needs matplotlib) rewrites
     `docs/playtest/`, the playtest dashboard linked from the README.
-    Rerun and commit it after any game or tuning change. The README's
-    `docs/img/screens.png` is made by `tools/montage.py` from the
-    emulator's `build/shots/` (`make -C emulator test`); remake it when
-    the screens change.
+    Rerun and commit it after any game or tuning change.
+    README pictures (`docs/img/gameplay.gif`, `screens.png`, `icons/`):
+    `tools/readme_pics.sh`; remake them when the screens, sprites or rules
+    change (the gameplay is a replayed bot run, so a rule change needs a
+    new seed there).
   - `test/mc --escape N` checks how escapable each blast shape is.
   - `test/mc --replay SEED --diff 1 --bot player` traces one run.
   - `--start-upg wide:2` starts runs with stacked upgrades.
@@ -82,6 +83,12 @@ Arduboy2 library and runs on an original (non-FX) Arduboy. User-facing docs:
   stairs, pickup, death, hunter.
 - `sprites.h` is generated: edit the ASCII art in `tools/gen_sprites.py`
   (style rules are at its top), then run `python3 tools/gen_sprites.py`.
+
+## Releases
+- GitHub releases, tags `vX.Y`, with `ZabArduMaze.hex` (from
+  `tools/build_hex.sh`) attached under that exact name: the README links
+  `releases/latest/download/ZabArduMaze.hex`. Attach Arduboy2's
+  `LICENSE.txt` too (its licence asks for it with binaries).
 
 ## Working conventions
 - Branch `claude/bomb-maze`, restarted from `main` after each merge, with a

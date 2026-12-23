@@ -1,104 +1,130 @@
 # ZabArduMaze
-Arduboy bomb-maze roguelike.
+A bomb-maze roguelike for the [Arduboy](https://www.arduboy.com/). On screen it
+calls itself **BOMBMAZE**.
 
-A turn-based, seeded, procedurally generated maze roguelike with Bomberman-style
-bombs. Go as deep as you can. Each floor is a new maze generated from the run
-seed, so the same seed always gives the same floors.
+![Floor 10: bombing enemies, picking up the hearts they drop and taking the stairs](docs/img/gameplay.gif)
 
-![Title, a new floor, play, a bomb, its blast, the hunter arriving, pause, CONTINUE and death](docs/img/screens.png)
+Find the stairs, go as deep as you can, and don't stand next to your own bombs.
+Every floor is a new maze built from the run's seed, so the same seed always
+gives the same floors. It is turn-based: enemies and fuses only move when you do.
 
-## Playtest results
-Bots play thousands of seeded runs through the real game code. The
-[playtest dashboard](docs/playtest/README.md) has the charts and numbers:
-how deep each bot gets in each mode, what kills you at each depth, the
-hunter, what each upgrade is worth and floor generation at scale; the full
-tables are in [docs/playtest/report.md](docs/playtest/report.md) and the
-findings and the changes made because of them in
-[docs/PLAYTEST.md](docs/PLAYTEST.md). On the current build the player bot
-reaches median depth 7 at 1X and 4 at 2X.
+- Eight kinds of enemy, ten upgrades that stack, and floors with a twist
+- Three modes: FREE (no enemies), 1X and 2X
+- Seeds you can share, and a run you can switch off and continue
+- Sound, and an LED that blinks faster as a fuse runs down
+- Runs on the original 2016 Arduboy and the Arduboy FX; no FX chip needed
 
-![Share of runs still going at each depth](docs/playtest/survival.png)
+**[Download ZabArduMaze.hex](https://github.com/Zabin/ZabArduMaze/releases/latest/download/ZabArduMaze.hex)**
+and see [how to install it](#install-on-an-arduboy).
+
+![Title, a Crowded floor 6, picking up Wide, a blast on floor 10, the hunter arriving, the pause screen, the floor map, CONTINUE and death](docs/img/screens.png)
 
 ## Play
 | Button | Action |
 |---|---|
 | D-pad | Move one tile (hold to repeat). Walking into a bomb kicks it if you have Kick |
-| A | Drop a bomb |
+| A | Drop a bomb. It goes off after 3 turns |
 | B (tap) | Wait a turn, or detonate with Remote |
 | B (hold) | Pause: seed, floor and upgrades. While holding B, DOWN switches to the floor map (what you have seen, the stairs once found) and A quits the run |
 
-Enemies, fuses and timers only move when you act. The RGB LED blinks and the
-speaker ticks while a bomb is burning, faster as it gets close.
+You have three hearts. A blast or an enemy costs one, your own bombs included.
+Bombs break the crossed blocks and open shortcuts; solid walls stop the blast.
 
 **Modes:** FREE (no enemies), 1X (normal), 2X (hard: more enemies, sooner, faster).
 
-**Title screen:** behind the menu, the first floor of the seed shown pans by
-(change the seed and the maze changes). Jingles play on the title, going
-down the stairs, picking something up and dying; the hunter has its own
-moan. A box at the top names what you just picked up and its new level.
+**Title screen:** on the SEED row, A picks a new random seed, B restores the
+last one, and left/right step through seeds so you can share one. The maze
+drifting behind the menu is the first floor of the seed shown.
 
 **Save point:** the run is saved each time you reach a new floor. Switch off
 whenever you like; the title then shows CONTINUE (with the depth and mode):
 A resumes at the start of that floor with the HP, shield and upgrades you
 arrived with (from any row but SEED), B on that first row starts a new run
-instead. Dying or quitting from the pause
-screen deletes the save, so death is still permanent.
-On the title screen, A on the SEED row picks a new random seed, B restores the
-last seed, and left/right step through seeds so you can share one.
+instead. Dying or quitting from the pause screen deletes the save, so death is
+still permanent.
 
-**Upgrades** (all equally likely, picked by the floor seed; a second copy of a
-flag upgrade gives a bonus):
-Bombs +1, Wide (range +1; from the second Wide on, also +1 turn of fuse so
-you can still outrun it), Spread (diagonals), Pierce (through blocks; level 2 also
-through one wall), Cluster (extra small bombs), Remote (level 2: one bomb at a
-time), Kick (level 2: slides further and over enemies), Heal, Shield, Torch.
-
-**Floor modifiers** from depth 3 (depth 4 at 2X), on about half the floors:
-Dark, Brittle, Crowded, Quiet (few enemies, the hunter comes sooner).
+### Enemies
+| | Enemy | From floor (1X / 2X) | What it does |
+|---|---|---|---|
+| ![](docs/img/icons/pacer.png) | Pacer | 1 / 1 | Walks straight, turns at walls |
+| ![](docs/img/icons/wanderer.png) | Wanderer | 3 / 2 | Takes a random way at junctions |
+| ![](docs/img/icons/stalker.png) | Stalker | 5 / 3 | Follows your trail |
+| ![](docs/img/icons/armored.png) | Armored | 7 / 4 | The first blast only stuns it, unless you have Pierce. Slow at 1X |
+| ![](docs/img/icons/splitter.png) | Splitter | 9 / 5 | Splits into two pacers |
+| ![](docs/img/icons/kicker.png) | Kicker | 11 / 6 | Kicks bombs away |
+| ![](docs/img/icons/bomber.png) | Bomber | 13 / 7 | Drops bombs of its own |
+| ![](docs/img/icons/hunter.png) | Hunter | any | Comes through the walls if you stay too long. Takes 3 hits |
 
 **Hearts:** a killed enemy drops a heart half the time (the hunter always
-does), so fighting can pay for the damage it costs. **Tough enemies:** deep
-floors stop adding enemies at the cap; past it, a growing share of them
-(up to half) have one extra hit point and are drawn inverted. The first hit
-turns them back to normal.
+does), so fighting can pay for the damage it costs.
 
-Every floor's entrance area is checked at generation: a soft block you would
-have to bomb with no room to escape the blast is opened up.
+**Tough enemies:** deep floors stop adding enemies at a cap; past it, a growing
+share of them (up to half) have one extra hit point and are drawn inverted. The
+first hit turns them back to normal.
 
-**The hunter:** stay too long on a floor and it comes. The timer grows with the
-distance to the stairs: 120 turns plus 3 per cell at 1X (about 250 on a
-typical floor), 50 plus 2.5 per cell at 2X (about 160); the base is halved on
-Quiet floors, and there is none in FREE. It is a flickering wraith that comes for you through
-the walls. It has 3 HP and moves every 3rd turn (every 2nd at 2X). 30 turns
-before it arrives, the LED pulses purple, a low tone sounds and a `!` blinks
-at the right of the HUD. When it arrives, the LED glows purple, a falling
-three-note moan plays and "SOMETHING STIRS" flashes on screen. It comes in at
-the entrance, or up the stairs if you are standing on the entrance.
+**The hunter:** the time you have grows with the distance to the stairs, about
+250 turns on a typical floor at 1X and 160 at 2X (less on Quiet floors, and it
+never comes in FREE). 30 turns before it arrives, the LED pulses purple, a low
+tone sounds and a `!` blinks at the right of the screen. Then "SOMETHING STIRS",
+and it comes in at the entrance, or up the stairs if you are standing on the
+entrance. It moves every 3rd turn (every 2nd at 2X).
 
-## Build
-The sketch is in `ZabArduMaze/` and needs only the
-[Arduboy2](https://github.com/MLXXXp/Arduboy2) library.
+### Upgrades
+All are equally likely, and picked by the seed. A box at the top of the screen
+names what you just picked up.
 
-- **Arduino IDE:** install the Arduboy board package and the Arduboy2 library,
-  open `ZabArduMaze/ZabArduMaze.ino`, select the Arduboy board and upload.
-- **arduino-cli:**
-```bash
-arduino-cli compile --fqbn arduboy:avr:arduboy ZabArduMaze
-```
+| | Upgrade | Effect | More copies |
+|---|---|---|---|
+| ![](docs/img/icons/cap.png) | Bombs | One more bomb at a time | Up to 6 bombs |
+| ![](docs/img/icons/wide.png) | Wide | Blast reaches one tile further | Up to 4 tiles; each extra copy also adds a turn of fuse, so you can still outrun it |
+| ![](docs/img/icons/spread.png) | Spread | Blast goes diagonally too | Diagonals reach 2 tiles |
+| ![](docs/img/icons/pierce.png) | Pierce | Blast goes on through blocks and kills armored enemies | Also through one wall |
+| ![](docs/img/icons/cluster.png) | Cluster | Two small extra bombs | Three |
+| ![](docs/img/icons/remote.png) | Remote | B sets off your bombs (they go off by themselves after 8 turns) | One bomb at a time, oldest first |
+| ![](docs/img/icons/kick.png) | Kick | Walk into a bomb to slide it 4 tiles | Slides until something stops it, and over enemies |
+| ![](docs/img/icons/heal.png) | Heart | One heart back, or a 4th if you are full | |
+| ![](docs/img/icons/shield.png) | Shield | Takes the next hit for you | Up to 3 |
+| ![](docs/img/icons/torch.png) | Torch | See 2 tiles further for 80 turns | Adds 80 turns |
 
-## Install on an original Arduboy (not FX)
-The game needs no FX flash chip: the whole game, graphics included, sits in
-the 32u4's own flash (about 21 KB of the 28 KB available), so it runs on the
-original 2016 Arduboy, on an Arduboy FX and on homemade Leonardo/Pro Micro
-builds with the standard pinout. Its save (best depths, run count, last seed)
-uses 9 bytes of EEPROM at address `0x1B0` (`0x1A0` past the Arduboy2 system
-area). Another game that writes the same bytes can wipe it: the game starts a
-fresh record when its 2-byte `ZM` marker is missing.
+### Floor modifiers
+From floor 3 (floor 4 at 2X), about half the floors have one. It is named on
+the DEPTH screen: **Dark** (you see less), **Brittle** (many more blocks to
+bomb), **Crowded** (more enemies) or **Quiet** (few enemies, but the hunter
+comes sooner).
+
+## Install on an Arduboy
+The game needs no FX flash chip: all of it, graphics included, sits in the
+32u4's own flash (24 KB of the 28 KB available). It runs on the original
+Arduboy, on an Arduboy FX and on homemade Leonardo/Pro Micro builds with the
+standard pinout.
 
 Use a **data** USB cable (micro-USB on the original). Charge-only cables are
 common and show no serial port at all.
 
-### Option 1: build and upload from the Arduino IDE
+### Option 1: upload the ready-made `.hex`
+Download
+[ZabArduMaze.hex](https://github.com/Zabin/ZabArduMaze/releases/latest/download/ZabArduMaze.hex)
+from the [latest release](https://github.com/Zabin/ZabArduMaze/releases/latest),
+then use any one of these:
+- **[Arduboy Cloud](https://cloud.arduboy.com/)** in Chrome or Edge: connect
+  the Arduboy and flash the `.hex` from the browser.
+- **[Arduboy Python Utilities](https://github.com/MrBlinky/Arduboy-Python-Utilities)**
+  (`uploader.py ZabArduMaze.hex`), which handles the bootloader reset itself
+  and runs on Windows, macOS and Linux.
+- **avrdude** by hand. The Arduboy only listens for an upload for about 8
+  seconds after a reset into its bootloader. Opening the port at 1200 baud
+  does that reset; the port may come back under a different name:
+  ```bash
+  stty -F /dev/ttyACM0 1200
+  ```
+  ```bash
+  avrdude -p atmega32u4 -c avr109 -P /dev/ttyACM0 -b 57600 -D -U flash:w:ZabArduMaze.hex:i
+  ```
+  On macOS the port is `/dev/cu.usbmodem*`, on Windows a `COM` port (use the
+  IDE's Serial Monitor at 1200 baud, or the reset button, to start the
+  bootloader).
+
+### Option 2: build and upload from the Arduino IDE
 1. Install the [Arduino IDE](https://www.arduino.cc/en/software) (1.8 or 2.x).
 2. In *File > Preferences > Additional boards manager URLs* add
    `https://arduboy.github.io/board-support/package_arduboy_index.json`
@@ -128,28 +154,6 @@ arduino-cli lib install Arduboy2
 arduino-cli compile --upload -p /dev/ttyACM0 --fqbn arduboy:avr:arduboy ZabArduMaze
 ```
 
-### Option 2: upload a prebuilt `.hex`
-Build the hex with `tools/build_hex.sh ZabArduMaze` (it lands in
-`build/ZabArduMaze/ZabArduMaze.hex`) or with *Sketch > Export compiled Binary*
-in the IDE. Then use any one of these:
-- **[Arduboy Cloud](https://cloud.arduboy.com/)** in Chrome or Edge: connect
-  the Arduboy and flash the `.hex` from the browser.
-- **[Arduboy Python Utilities](https://github.com/MrBlinky/Arduboy-Python-Utilities)**
-  (`uploader.py ZabArduMaze.hex`), which handles the bootloader reset itself
-  and runs on Windows, macOS and Linux.
-- **avrdude** by hand. The Arduboy only listens for an upload for about 8
-  seconds after a reset into its bootloader. Opening the port at 1200 baud
-  does that reset; the port may come back under a different name:
-  ```bash
-  stty -F /dev/ttyACM0 1200
-  ```
-  ```bash
-  avrdude -p atmega32u4 -c avr109 -P /dev/ttyACM0 -b 57600 -D -U flash:w:build/ZabArduMaze/ZabArduMaze.hex:i
-  ```
-  On macOS the port is `/dev/cu.usbmodem*`, on Windows a `COM` port (use the
-  IDE's Serial Monitor at 1200 baud, or the reset button, to start the
-  bootloader).
-
 ### If the upload can't find the Arduboy
 - Turn the Arduboy on: it does not appear on USB while switched off.
 - If the port never appears, or disappears when the game starts, hold **UP**
@@ -160,6 +164,27 @@ in the IDE. Then use any one of these:
   original) just as the IDE starts uploading, so the bootloader is waiting.
 - On Linux, add yourself to the `dialout` group (or `uucp` on Arch) for
   access to `/dev/ttyACM0`, then log in again.
+
+### Save data
+Best depths, run count and last seed take 9 bytes of EEPROM at address `0x1B0`
+(`0x1A0` past the Arduboy2 system area), and the run to continue 19 bytes at
+`0x1C0`. Another game that writes the same bytes can wipe them: the game starts
+a fresh record when its 2-byte `ZM` marker is missing.
+
+## Credits
+- [Arduboy2](https://github.com/MLXXXp/Arduboy2) library by Scott Allen and the
+  Arduboy contributors (BSD 3-clause)
+- [Arduino AVR core](https://github.com/arduino/ArduinoCore-avr), LGPL 2.1
+- [Ardens](https://github.com/tiberiusbrown/Ardens) emulator by Peter Brown
+  (MIT), used for the tests, the browser player and the pictures here
+
+# For developers
+The sketch is in `ZabArduMaze/` and needs only the Arduboy2 library. To build
+the `.hex` with plain `avr-gcc`, the way the Arduino IDE does:
+```bash
+tools/build_hex.sh ZabArduMaze
+```
+It lands in `build/ZabArduMaze/ZabArduMaze.hex`.
 
 ## Tests
 The game logic is plain C++, so it builds and runs on a desktop:
@@ -184,8 +209,8 @@ tools/mc_run.sh
 plays tens of thousands of seeded runs with scripted bots (`test/montecarlo.cpp`)
 and writes `build/mc/report.md`: depth reached per mode, death causes, hunter
 pressure, the value of each upgrade, floor modifiers, floor generation at
-scale (100 000 floors per depth) and the worst seeds. It takes about 15
-minutes on 4 cores; `RUNS=500 tools/mc_run.sh` is a quick version.
+scale (100 000 floors per depth) and the worst seeds. It takes about
+an hour on 4 cores; `RUNS=500 tools/mc_run.sh` is a quick version.
 
 The bots play fair (no free upgrades, the same actions as a player, a turn cap
 per floor so a stuck bot is counted):
@@ -206,33 +231,21 @@ players will do. `tools/mc_dashboard.py` turns the report into the data files
 of the results dashboard, and `tools/playtest_page.py build/mc` (needs
 matplotlib) rewrites the dashboard page in `docs/playtest/`.
 
-Latest full batch (round 2 build: sealed pockets, scaled hunter timer, heart
-drops, tough enemies; 5 000 runs per bot and mode; details and
-recommendations in `docs/PLAYTEST.md`):
-- **Generation:** 0 stuck or unreachable floors in 800 000.
-- **Depth:** the player bot reaches median depth 7 at 1X and 4 at 2X (p90 18
-  and 7; before round 2: 6 and 3, p90 12 and 5). With fog of war, 4 and 2.
-- **Free play:** stuck runs fell from 7.5% to 0.04%, and deaths from 8.1% to
-  3.6%, after the sealed-pocket fix.
-- **Hunter:** comes on 7% of the player bot's floors at 1X and 25% at 2X
-  (was 47%), and causes 2% and 4% of deaths.
-- **Deaths:** pacers still cause 82% of floor 1-2 deaths at 1X; own bombs
-  16% of deaths overall at 1X.
-- **Upgrades:** Wide (+3.9 depth as a starting upgrade) and Spread (+3.0)
-  gained most from heart drops, since they kill more. Wide is now over the
-  +3 target. Bombs, Kick and Torch still measure flat (bot limits).
+### Playtest results
+On the current build the player bot reaches median depth 7 at 1X and 4 at 2X,
+and none of 800 000 generated floors was stuck. The
+[playtest dashboard](docs/playtest/README.md) has the charts and numbers, the
+full tables are in [docs/playtest/report.md](docs/playtest/report.md), and the
+findings and the changes made because of them in
+[docs/PLAYTEST.md](docs/PLAYTEST.md).
+
+![Share of runs still going at each depth](docs/playtest/survival.png)
 
 ## Emulator
 The real compiled `.hex` runs on [Ardens](https://github.com/tiberiusbrown/Ardens)
 (an ATmega32u4 Arduboy emulator by Peter Brown, MIT licence, pinned at commit
 `5653e15`). Needs `gcc-avr`, `avr-libc`, `cmake` and a C++17 compiler; the AVR
 core, Arduboy2 and Ardens are fetched into `build/deps/` on first use.
-
-```bash
-tools/build_hex.sh ZabArduMaze
-```
-builds `build/ZabArduMaze/ZabArduMaze.hex` the way the Arduino IDE does for a
-Leonardo/Arduboy and prints its size.
 
 ```bash
 make -C emulator test
@@ -253,6 +266,12 @@ builds the browser player (Ardens compiled with Emscripten, fetched into
 `build/deps/emsdk`) into one HTML file, `build/web/zabardumaze-emulator.html`,
 and checks it in headless Chromium. Open the file to play; drop any other
 Arduboy `.hex` on the screen to run it instead.
+
+```bash
+tools/readme_pics.sh
+```
+remakes the pictures in this README. The gameplay at the top is a bot run
+replayed as button presses on the emulated Arduboy (`tools/gameplay_gif.py`).
 
 ### Measured on the AVR build
 - Flash 24 018 B of 28 672 B (the last 4 KB is the bootloader); the image ends
@@ -275,9 +294,10 @@ Things that were cut or not verified:
   rates are from the emulator.
 - The stack margin comes from the emulated play paths, not from a worst-case
   static analysis.
-- The emulator soak never reaches floor 2 (random play doesn't find the
-  stairs), so deeper floors are covered only by the desktop tests
-  (`make -C test`).
+- The emulator tests never reach floor 2 (random play doesn't find the
+  stairs), so deeper floors are checked automatically only on the desktop
+  (`make -C test`). The replayed run in the pictures above does go to floor 11
+  on the emulated Arduboy, but only its screens were looked at.
 - Sound tests only check that a tone played, not its pitch.
 - Under emulation the first seed is fixed for a given build (the ADC noise
   and button timing used for seeding are deterministic there) but changes

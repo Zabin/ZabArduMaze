@@ -2,6 +2,7 @@
 """Tile Arduboy screenshots (128x64 at any whole scale) into one picture.
 
 Usage: montage.py OUT.png COLS SHOT.png [SHOT.png ...]
+SHOT can be a frame of an animation: play.gif@12.
 Lit pixels become white on black, each screen is drawn at 3x with a grey
 4 px frame, like docs/img in Dust 'n Rust.
 """
@@ -12,7 +13,10 @@ SCALE, GAP, FRAME = 3, 4, (90, 90, 90)
 
 
 def screen(path):
-    im = Image.open(path).convert("L")
+    path, _, frame = path.partition("@")
+    im = Image.open(path)
+    im.seek(int(frame or 0))
+    im = im.convert("L")
     s = im.width // 128
     im = im.resize((128, 64), Image.NEAREST) if s > 1 else im
     im = im.point(lambda v: 255 if v > 40 else 0)
